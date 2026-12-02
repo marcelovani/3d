@@ -2,7 +2,11 @@
 # Scan every piece of the simplified source, one Blender process per piece, so memory is
 # released between pieces. A watchdog kills Blender above LIMIT_KB (default 4 GB).
 # Pieces whose STL already exists are skipped, so a stopped run can be resumed.
-# Usage: scripts/v5/run.sh [out dir] [piece ...]   (from Models/Engine; no pieces = all, biggest first)
+# Usage: scripts/v5/run.sh [out dir] [piece ...] [option=value ...]   (from Models/Engine; no pieces = all,
+#        biggest first). Options, anywhere on the line (scripts/v5/README.md has them all):
+#   include_structure=true   also slice each plate with Cura's engine and save plate-<colour>-structure-<support>.blend
+#                            with the supports and skirt in their own colours, and grams (structure.py)
+#   support=normal|tree|none   support_where=everywhere|buildplate   layer=0.28   (for include_structure)
 # Output (Marcelo 2026-12-02), everything centred on the origin:
 #   <out>/parts/   each part's .stl and .blend
 #   <out>/main/    engine.blend (every part together), engine-<colour>.stl, contact-sheet.png
@@ -11,6 +15,18 @@ set -u
 cd "$(dirname "$0")/../.."
 B=/Applications/Blender.app/Contents/MacOS/Blender
 SRC=${SRC:-source/engine-parts.blend}
+ARGS=(); INCLUDE_STRUCTURE=${INCLUDE_STRUCTURE:-false}
+for a in "$@"; do
+  case "$a" in
+    include_structure=*) INCLUDE_STRUCTURE=${a#*=} ;;
+    support=*) export SUPPORT=${a#*=} ;;
+    support_where=*) export SUPPORT_WHERE=${a#*=} ;;
+    layer=*) export LAYER=${a#*=} ;;
+    *=*) echo "unknown option $a"; exit 1 ;;
+    *) ARGS+=("$a") ;;
+  esac
+done
+set -- "${ARGS[@]+"${ARGS[@]}"}"
 OUT=${1:-output/v5}; shift 2>/dev/null || true
 LIMIT_KB=${LIMIT_KB:-4000000}
 P="$OUT/parts"
@@ -45,3 +61,7 @@ $B -b -P scripts/v5/assemble.py -- "$OUT" 2>&1 | grep -E "^ASSEMBLE|Error"
 $B -b "$OUT/main/engine.blend" -P scripts/v5/sheet.py -- "$OUT/main/contact-sheet.png" 4 2>&1 | grep -E "SHEET|Error"
 # print plates: each colour's parts turned for the least support and laid out on the bed
 $B -b "$OUT/main/engine.blend" -P scripts/v5/plates.py 2>&1 | grep -E "^PLATE|Error"
+# print structure preview: slice each plate, draw supports and skirt in their own colours, grams per plate
+if [ "$INCLUDE_STRUCTURE" = true ]; then
+  $B -b -P scripts/v5/structure.py -- "$OUT" 2>&1 | grep -E "^STRUCT|Error"
+fi

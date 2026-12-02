@@ -598,3 +598,203 @@ Picture: `images/v5-engine-colours.png`.
 
 Postponed (Marcelo): check every touching pair for overlap, since the scan thickens surfaces, and give the
 flywheel and fan clearance to spin.
+
+## Version 6: Marcelo's strip10 source (2026-11-22)
+
+**Source:** Marcelo fixed a few things by hand in `work/strip10.blend`, which is copied to
+`source/engine-simplified-v6.blend`. It has 12 mesh pieces and 2.05M triangles, with about a million
+non-manifold or open edges between them. These are the same 12 parts as v5's final list, already merged
+in Blender. They keep their mesh names: 1 mesh83 oil cap, 2 mesh22.007 air filter, 3 mesh40 rocker
+cover, 4 mesh70.007 intake + carburettor, 5 mesh16 cylinder head, 6 mesh0 exhaust manifold, 7 mesh17
+fan, 8 mesh120 alternator pulley, 9 mesh120.001 block, 10 mesh25 crank pulley, 11 mesh115 flywheel,
+12 mesh18 sump.
+
+v6 reuses the v5 scripts as they are:
+```
+cd Models/Engine
+/Applications/Blender.app/Contents/MacOS/Blender -b source/engine-simplified-v6.blend -P scripts/v5/sheet.py -- images/v6-source-pieces.png 4 z
+SRC=source/engine-simplified-v6.blend scripts/v5/run.sh output/v6
+```
+`images/v6-source-pieces.png` numbers the pieces from the top of the engine down, for choosing merges.
+
+### v6 step 1: names and colours, strip11 (2026-11-22)
+
+Marcelo: name the pieces and save as `work/strip11.blend` with the colours. Red 1 oil cap, 2 air filter,
+7 fan, 12 sump. Black 3 rocker cover, 4 intake + carburettor, 6 exhaust. Grey the rest: head, alternator
+pulley, block, crank pulley, flywheel. These replace v5's colours in `scripts/v5/colours.py`.
+`scripts/v6/name.py` renames objects and meshes to the v5 part names and gives each its colour material.
+Marcelo's collections are left alone (`colours.apply(..., collections=False)`).
+```
+/Applications/Blender.app/Contents/MacOS/Blender -b work/strip10.blend -P scripts/v6/name.py -- work/strip11.blend
+cp work/strip11.blend source/engine-simplified-v6.blend
+SRC=source/engine-simplified-v6.blend scripts/v5/run.sh output/v6
+```
+With the v5 names, `run.sh` applies the block reshaping (`shape.py`: open top, plain crankcase, filled
+alternator), the pulley fits (`fit.py`) and the colours (`assemble.py`). A first scan with the mesh names
+was stopped halfway because the named scan replaces it. Picture: `images/v6-strip11-colours.png`.
+
+### v6 step 2: STLs centred (2026-11-22)
+
+Marcelo: Finder's preview pans the STLs instead of turning them. Each STL kept its position in the
+assembled engine, up to 150 mm from the origin, and the preview turns about the origin.
+`scripts/v5/stlout.py` exports an STL with the middle of its bounding box at the origin. `scan.py`,
+`fit.py` and `assemble.py` use it. The `.blend` files keep the assembled positions, which `fit.py` and
+`assemble.py` work from. `scripts/v5/restl.py` re-exports a finished scan's STLs centred from its
+`engine.blend`, keeping the colour grouping that scan was made with:
+```
+/Applications/Blender.app/Contents/MacOS/Blender -b output/v5/engine.blend -P scripts/v5/restl.py
+```
+Done for `output/v5`: all 15 STLs now have their middle at 0,0,0. Cura places a model on the bed
+itself, so this changes nothing there.
+
+### v6 step 3: scan of the named parts, pins missing (2026-11-22)
+
+`SRC=source/engine-simplified-v6.blend scripts/v5/run.sh output/v6` scanned all 12 parts. Each is 1 piece
+with 0 non-manifold edges, peaking at 1.1 to 1.7 GB. The block reshaping ran: crankcase inside 252 cm³,
+block 154 → 132 cm³, alternator filled at radius 8.7 mm. The STLs were then centred with `restl.py`.
+
+The pulley fits are wrong: they found "pins" of 4.47 and 4.50 mm and opened both holes to about 9.6 mm.
+strip10 was built from v5's merged parts (its pulleys match v5's vertex for vertex), but its block no
+longer has the two pins. In v5, `prepare.py` added them: the alternator shaft recovered from the original
+(`attach_all`), and the crank bolt turned into a pin with a plug (`pin_from_bolt`). Nothing sits on either
+pulley axis in front of the block now. Asked Marcelo whether to put them back.
+
+`prepare.py`'s helpers moved to `scripts/v5/parts.py` (with `bake()` and an `O` that follows the open
+file), so v6 can use them. Rerunning v5's `prepare.py` gives the same 12 parts, vertex for vertex.
+
+### v6 step 4: holes for metal pins instead of printed pins (2026-11-22)
+
+Marcelo removed the pins on purpose: he'll put metal pins in holes after printing. So v6 has no printed
+pins, and `fit.py` must not run. `NO_FIT=1 scripts/v5/run.sh ...` skips it. Block and pulleys were
+rescanned without it.
+
+`shape.py` had closed the crank hole: the hole leads into the crankcase, so it counted as inside and was
+filled. The pulley axes are now left exactly as scanned, with no fill and no hollowing within 8 mm of each
+axis, 15 mm deep. Holes after the scan, which shrinks them by about 1 mm:
+- alternator: pulley bore 3.2 mm; block hole 2.9 mm, 6 mm deep;
+- crank: pulley bore 4.8 mm; block counterbore 9 mm, then hole 2.7 mm, 12 mm deep.
+They are to be drilled to the metal pins' size once Marcelo gives it.
+
+### v6 step 5: print plates (2026-11-22)
+
+Marcelo: put each colour's parts on the bed together, turned to save supports. `scripts/v5/plates.py`
+works from `engine.blend`:
+```
+/Applications/Blender.app/Contents/MacOS/Blender -b output/v6/engine.blend -P scripts/v5/plates.py
+```
+- Orientation: 26 candidates per part, every face, edge and corner direction of a cube pointing down. Each
+  is scored by the volume under faces steeper than 35°, Cura's Creality support angle at 0.28 mm. Rays
+  run down to the part or the bed, sampled at up to 30k overhang faces. The least support wins, and within
+  5% of it the lower print wins.
+- Layout: biggest first, the lowest-left free spot on a 1 mm grid, either way round, 6 mm apart, inside
+  8 mm margins of the 220 x 220 mm bed. Whatever doesn't fit goes on another plate. (Shelf packing left
+  the crank pulley off the grey plate.)
+- Output: `output/v6/plate-black.stl` (rocker cover, intake, exhaust), `plate-red.stl` (sump, fan, air
+  filter, oil cap), `plate-grey.stl` (block, head, flywheel, both pulleys). Also `plates.blend`, with the
+  three beds side by side. Picture: `images/v6-plates.png`.
+
+Chosen (support space in cm³, best and worst way): block upright 154 (799), head upright 22 (253), sump
+upright 97 (281), rocker cover tilted 45° 34 (203), intake on its side 26 (83), exhaust tilted 45° 14
+(47), air filter lid down 10 (47). The fan, flywheel, both pulleys and the oil cap lie flat, each 4 or less.
+
+## Version 7: Marcelo's new strip11 (2026-12-02)
+
+Marcelo re-saved `work/strip11.blend` with a better-quality head (`cylinder_head.001`, 56k triangles)
+and the middle cleaned out. It was copied to `source/engine-simplified-v7.blend`, with the head renamed
+to `cylinder_head`; strip11 itself is unchanged. Then:
+```
+NO_FIT=1 SRC=source/engine-simplified-v7.blend scripts/v5/run.sh output/v7
+/Applications/Blender.app/Contents/MacOS/Blender -b output/v7/engine.blend -P scripts/v5/plates.py
+```
+All 12 parts are 1 piece with 0 non-manifold edges, peaking at 1.0 to 1.9 GB. The plates come out the
+same as v6: black (rocker cover, intake, exhaust), red (sump, fan, air filter, oil cap), grey (block,
+head, flywheel, both pulleys). The pin holes are still as scanned, waiting for the metal pin size.
+
+### v7: part .blend files open properly (2026-12-02)
+
+Marcelo: the exported .blend files don't open. The per-part files (`block.blend` etc.) were written with
+`bpy.data.libraries.write`, which stores the object as data only, so Blender opened an empty scene.
+`scripts/v5/partblends.py` resaves each as a normal file, with the part in the scene, in its colour and in
+mm. `run.sh` runs it last. Done for `output/v7` and `output/v6`. `engine.blend` and `plates.blend` were
+already fine.
+Then (same day) Marcelo: the parts swing around when orbited in Blender. `partblends.py` now also centres
+each part on the origin and keeps its place in the engine in the object property `assembled_at`.
+`scripts/v5/blendio.py` `load_part()` puts it back, and `fit.py` and `assemble.py` load parts through it.
+Checked: re-assembling v7 puts the block in exactly the same place as before.
+
+### Output folders (2026-12-02)
+
+Marcelo: save into folders, everything centred. `run.sh <out>` now writes:
+- `<out>/parts/`: each part's `.stl` and `.blend`, centred on the origin (scan, fit and `partblends.py` work here);
+- `<out>/main/`: `engine.blend` with every part assembled, the engine centred on the origin;
+  `engine.stl` (the same, one STL); `engine-<colour>.stl`; `contact-sheet.png` (`assemble.py`, `sheet.py`);
+- `<out>/plates/`: `plate-<colour>.stl` and `plate-<colour>.blend` (`plates.py`, now run by `run.sh`). Each
+  part is turned for the least support and packed on the bed, and the group is centred on the bed. The
+  bed's centre is the origin, so the parts sit on z = 0.
+`restl.py` is gone (never committed); every STL is now written centred in the first place. v7 was
+re-exported this way without rescanning: the part files were moved into `parts/`, and `run.sh` skips
+parts whose STL is already there.
+Then: every saved .blend opens looking at the whole of its objects. `blendio.frame_view()` sets each 3D
+view's centre to their middle and backs off to 2.8x their radius, with clipping to match. `partblends.py`,
+`assemble.py` and `plates.py` call it before saving. v7 was re-exported.
+
+### v7: slits in the block walls (2026-12-02)
+
+Marcelo saw holes in the block's side walls that the source doesn't have. A plain scan
+(`NO_SHAPE=1`, new switch in `scan.py`) has none, so it was `shape.py`. The 2 mm wall was only measured
+across each horizontal slice, so where air sat right above or below a wall (under the top rail, over the
+lower ledge) the hollowing cut straight through it. The wall is now also kept 2 mm up and down. The
+crankcase's open top (its outline from the head line up) and its bottom opening count as solid for this,
+so the top and bottom still open. Result: no slits, open top and bottom, block 139 cm³ (was 132). v7's
+block was replaced and `main/` and `plates/` rebuilt.
+
+## Full v7 rerun (2026-12-02)
+
+- Reran everything from scratch: `SRC=source/engine-simplified-v7.blend NO_FIT=1 scripts/v5/run.sh output/v7`.
+- Bug found: `run.sh` used `P` for both the parts folder and the Blender process ID, so after the first part every
+  part was saved into a folder named after a process ID. Fixed (the process ID is now `PID`), parts moved back,
+  main and plates rebuilt. All 12 parts, 3 plates.
+- Triangles inside the block (Marcelo's screenshot): not in the source or the plain scan, only in the shaped block.
+  Cause: the reconnect step in `shape.py` puts back everything removed within REACH (6 mm) of tiny loose bits
+  (0.1 cm3), which comes back as 6 mm pyramids (4.8 cm3).
+- Fix (Marcelo: "all loose bits should be ignored", and warn loudly when a big one goes, since that means the
+  source needs fixing): `shape.py` now drops every loose piece and never reconnects. A piece of 0.5 cm3 or more
+  (`WARN_LOOSE`) is logged as `WARNING loose piece dropped: <cm3> at x.. y.. z.. mm`. `run.sh` prints those
+  under the part, collects them in `<out>/warnings.txt`, and repeats them in a `!!!!!!!! WARNINGS` banner after
+  the scans. v7 block: 0.21 cm3 of small bits dropped, no warnings, 139.0 cm3. Triangles gone (rendered).
+
+## Print structure preview (2026-12-02)
+
+Marcelo wanted to see in Blender how much filament goes into supports, to make design decisions that use
+less. Blender can't slice, but Cura's slicer runs from the command line (we used it before, see
+`Printer/Ender/klipper-ender3-guide.md`, _Slicing without the Cura app_).
+
+- New `scripts/v5/structure.py`, run by `run.sh ... include_structure=true`. It slices each plate with
+  CuraEngine and reads the support and skirt lines back from the G-code (Cura labels them `;TYPE:SUPPORT`,
+  `;TYPE:SKIRT`). It saves `plates/plate-<colour>-structure-<support>.blend` with `support <g> g` (orange) and
+  `skirt <g> g` (blue), plus `structure-<support>.txt` and the G-code.
+- Marcelo: keep the plates as they are for printing; the preview is a separate file. Support type is
+  configurable (`support=normal|tree|none`). Tree was hard to remove last time, so the default is normal.
+- `run.sh` now takes `key=value` options anywhere on its line.
+- Everything about running the scripts is now in `scripts/v5/README.md` (Marcelo: document what we do and
+  what the scripts do, so it is easy to find later). `CLAUDE.md` points there.
+- v7, normal supports, everywhere, 0.28 mm:
+
+| Plate | Parts | Support | Skirt | Total | Support share | Time |
+| --- | --- | --- | --- | --- | --- | --- |
+| black | 70.6 g | 31.5 g | 0.9 g | 103.0 g | 31% | 7.9 h |
+| grey | 209.7 g | 124.7 g | 1.4 g | 335.9 g | 37% | 24.5 h |
+| red | 60.7 g | 40.3 g | 0.8 g | 101.7 g | 40% | 7.0 h |
+
+- v7, tree supports (same settings otherwise):
+
+| Plate | Parts | Support | Skirt | Total | Support share | Time |
+| --- | --- | --- | --- | --- | --- | --- |
+| black | 70.6 g | 26.4 g | 0.9 g | 97.9 g | 27% | 9.0 h |
+| grey | 209.7 g | 126.6 g | 1.9 g | 338.1 g | 37% | 27.3 h |
+| red | 60.7 g | 29.3 g | 0.9 g | 91.0 g | 32% | 8.4 h |
+
+- Tree saves only 11 g over the three plates (258 g of support with normal, 247 g with tree), and nothing
+  on the grey plate. It is also slower. Preview files are named by support type, so both can be compared.
+- Most of the grey plate's support stands around the block's outside, under the side bosses and ribs
+  (rendered from the front-left).

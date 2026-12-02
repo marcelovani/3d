@@ -1,0 +1,115 @@
+# Engine scripts (v5 onwards)
+
+How the printable engine is made from a source `.blend`, what every script does, and how to run it.
+The history of decisions, and why, is in [`../../NOTES.md`](../../NOTES.md) (one section per version and step).
+
+All scripts run in Blender 5.3 headless (`/Applications/Blender.app/Contents/MacOS/Blender -b ...`), from
+`Models/Engine`. Sizes are in mm. Output folders are git-ignored; they are rebuilt from the source.
+
+## Quick start
+
+```bash
+# the current version (v7): Marcelo's strip11, metal pins instead of printed pins
+SRC=source/engine-simplified-v7.blend NO_FIT=1 scripts/v5/run.sh output/v7
+
+# the same, plus the print structure preview (supports drawn in Blender, grams per plate)
+SRC=source/engine-simplified-v7.blend NO_FIT=1 scripts/v5/run.sh output/v7 include_structure=true support=normal
+```
+
+`run.sh` skips parts whose `parts/<part>.stl` already exists. To rescan a part, delete its `.stl` and
+`.blend` first. To redo everything, empty the output folder.
+
+## Output
+
+| Folder | What | Use it for |
+| --- | --- | --- |
+| `<out>/parts/` | `<part>.stl` and `<part>.blend`, one per part, centred | looking at or printing one part |
+| `<out>/main/` | `engine.blend` (all parts in place, a collection per colour), `engine.stl`, `engine-<colour>.stl`, `contact-sheet.png` | seeing the whole engine |
+| `<out>/plates/` | `plate-<colour>.stl` and `.blend`: every part of one colour turned and laid out on the 220 × 220 bed | **printing**: this is what goes to the slicer |
+| `<out>/plates/` (with `include_structure=true`) | `plate-<colour>-structure-<support>.blend`, `plate-<colour>-<support>.gcode`, `structure-<support>.txt` | seeing how much filament goes into supports |
+| `<out>/warnings.txt` | loose pieces the block shaping dropped, 0.5 cm³ or bigger | fixing the source there |
+| `<out>/log.txt` | everything the scans printed | debugging |
+
+Every STL and `.blend` is centred on the origin, so it turns in place in Finder's preview and in Blender, and
+every `.blend` opens showing the whole object. A part's place in the engine is kept in its `.blend` as the
+object property `assembled_at`.
+
+## run.sh options
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| first word | `output/v5` | output folder |
+| part names | all | scan only these parts |
+| `include_structure=true` | `false` | after the plates, run `structure.py` |
+| `support=normal\|tree\|none` | `normal` | support type for the structure slice. Tree saved only 11 g on v7, is slower and was hard to remove |
+| `support_where=everywhere\|buildplate` | `everywhere` | `buildplate`: supports only from the bed, never standing on the part |
+| `layer=0.28` | `0.28` | layer height of the structure slice, mm (Cura's Low profile) |
+| `SRC=` (environment) | `source/engine-parts.blend` | the source `.blend` |
+| `NO_FIT=1` (environment) | off | skip `fit.py` (v6 and later have holes for metal pins) |
+| `NO_SHAPE=1` (environment) | off | scan the block plainly, without `shape.py` (to compare) |
+| `LIMIT_KB=` (environment) | `4000000` | kill a scan above this memory (4 GB) |
+| `CURA_SET="k=v k=v"` (environment) | none | more CuraEngine settings for the structure slice |
+
+## The pipeline, in the order run.sh runs it
+
+1. **`scan.py`**: a virtual 3D scanner, one Blender process per part. A voxel is outside when a ray
+   from it reaches open space in any of 78 directions, and everything else is solid. Thin sheets are thickened
+   to 0.6 mm, OpenVDB makes a closed mesh, and loose specks are dropped. Writes `parts/<part>.stl` and `.blend`.
+2. **`shape.py`** (called by `scan.py`, block only), in voxels before meshing:
+   - the crankcase gets a plain inside 2 mm thick. It's open at the top and bottom and only widens going up,
+     so it needs no supports inside;
+   - walls are measured across and up and down, so no slits are cut through them;
+   - the pulley pin axes are kept solid;
+   - every loose piece the hollowing cuts off is dropped. One of 0.5 cm³ or more prints a `WARNING` with
+     its size and place: the source probably needs fixing there;
+   - the alternator is filled solid inside its can, and sealed holes are filled.
+3. **`fit.py`** (skipped with `NO_FIT=1`): opens each pulley's hole to its pin and cuts a pocket for it in the
+   host part.
+4. **`partblends.py`**: resaves each part `.blend` so it opens with the part showing, centred and coloured.
+5. **`assemble.py`**: `main/engine.blend` and the engine STLs.
+6. **`sheet.py`**: `main/contact-sheet.png`, every part numbered with where it sits.
+7. **`plates.py`**: the print plates. Each part is turned to need the least support (26 directions tested,
+   faces steeper than 35° counted), turned flat to its smallest footprint, and packed on the bed by colour.
+8. **`structure.py`** (only with `include_structure=true`): slices each plate with Cura's own engine and draws
+   what it prints besides the parts. See below.
+
+## Print structure preview (`structure.py`)
+
+To see how much filament goes into supports, and to make design decisions that use less.
+
+1. Each `plates/plate-<colour>.blend` is exported as it sits on the bed and sliced by CuraEngine, the slicer
+   inside the Cura app (`/Applications/UltiMaker Cura.app/Contents/Frameworks/CuraEngine`), with the
+   Creality Ender-3 Pro definition: 0.28 mm layers, nozzle 200 °C, bed 60 °C, skirt, and supports as chosen.
+2. The G-code is read back. Cura labels every line with what it is (`;TYPE:SUPPORT`, `;TYPE:SKIRT`, ...).
+3. `plate-<colour>-structure-<support>.blend` has the plate's parts plus two objects: **`support <g> g`** (orange) and
+   **`skirt <g> g`** (blue), each drawn as the printed lines. Hide them with the eye icon to compare.
+4. `structure-<support>.txt` lists grams per plate (parts, support, skirt), the support share and the print time.
+5. The G-code is kept as `plate-<colour>-<support>.gcode`. It can be printed: the cool-down at the end that
+   makes Klipper stop is already removed (see `Printer/Ender/klipper-ender3-guide.md`).
+
+The plates themselves (`plate-<colour>.stl` and `.blend`) are never changed by this.
+
+Grams come from the filament length in the G-code (1.75 mm PLA at 1.24 g/cm³). The slice uses CuraEngine's
+defaults for everything not listed above, so the numbers can differ a little from the Cura app with its
+profile.
+
+## Other scripts
+
+| Script | What it does |
+| --- | --- |
+| `prepare.py` | v5 only: merges, splits and renames the pieces of the simplified source into parts (`source/engine-parts.blend`) |
+| `parts.py` | helpers for `prepare.py` and later versions: join, split, snap, bridge, rehome loose bits, attach recovered pieces, bolt to pin |
+| `recover.py` | recovers pieces deleted in the hand simplification from the original `source/engine.usdz` |
+| `contacts.py` | lists which parts touch which, and which have a gap |
+| `colours.py` | the print colour of each part, applied as materials and collections. Edit `COLOUR` to change one |
+| `stlout.py` | writes an STL centred on its own middle |
+| `blendio.py` | loads a part back to its place in the engine (`load_part`), and sets the view a `.blend` opens with (`frame_view`) |
+| `../v6/name.py` | v6: names Marcelo's strip10 pieces and colours them, saving strip11 |
+
+## Sources
+
+| File | Version |
+| --- | --- |
+| `source/engine-parts.blend` | v5 |
+| `source/engine-simplified-v6.blend` | v6 (copy of strip11, first version) |
+| `source/engine-simplified-v7.blend` | v7 (Marcelo's strip11, better quality, middle removed) |

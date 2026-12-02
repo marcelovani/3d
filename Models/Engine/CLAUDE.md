@@ -8,7 +8,9 @@ through the exhaust manifold.
   and how to rebuild.
 - **Record every step in `NOTES.md` as you go.** Marcelo wants to be able to redo everything from scratch
   in another session.
-- Rebuild from scratch with `./build.sh` (Blender ≥ 4.5 headless). It reads `source/` and writes `output/latest/`.
-  Stage scripts live in `scripts/`.
-- When a change works, copy `output/latest/` to the next `output/vN/` and add a version section to `NOTES.md`.
+- **How to run, and what every script does: `scripts/v5/README.md`.** v5 onwards (current: v7) is built
+  with `scripts/v5/run.sh`. Keep that README current whenever a script, option or output changes, in the
+  same change. Marcelo wants everything findable in the repo later.
+- Versions 1–4 were built with `./build.sh` and the scripts at the top of `scripts/` (see `NOTES.md`).
+- Each version has its own `output/vN/` and a version section in `NOTES.md`.
 - Scratch files go in the session scratchpad, never in other projects.
