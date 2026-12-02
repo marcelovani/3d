@@ -30,7 +30,7 @@ set -- "${ARGS[@]+"${ARGS[@]}"}"
 OUT=${1:-output/v5}; shift 2>/dev/null || true
 LIMIT_KB=${LIMIT_KB:-4000000}
 P="$OUT/parts"
-mkdir -p "$P"
+mkdir -p "$P"; touch "$OUT/log.txt"
 NAMES="$*"
 [ -z "$NAMES" ] && NAMES=$($B -b "$SRC" --python-expr "import bpy
 for o in sorted((o for o in bpy.data.objects if o.type=='MESH'), key=lambda o:-len(o.data.polygons)): print('NAME', o.name)" 2>/dev/null | awk '/^NAME /{print $2}')

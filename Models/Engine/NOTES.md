@@ -831,3 +831,18 @@ Marcelo: the manifolds must be hollow so air (and later smoke) flows, and suppor
   for now. If a printed pipe turns out blocked, the channel can be saved as a Cura support blocker
   (anti-overhang mesh) and used when slicing.
 - Black plate with channels, normal supports: parts 68.3 g, support 34.1 g, 8.1 h.
+
+### v7: Marcelo's re-saved strip11, intake cut (2026-12-02)
+
+Marcelo cut the intake manifold in `work/strip11.blend` with a Boolean (cylinder) and re-saved it. The
+modifier is applied; the cutter `Cylinder` was still in the file. `source/engine-simplified-v7.blend` was
+remade from it: `Cylinder` deleted, `cylinder_head.001` renamed to `cylinder_head`. The old source is kept
+as `work/engine-simplified-v7-before-2026-12-02.blend`. Then `output/v7` was emptied and everything rerun:
+```
+SRC=source/engine-simplified-v7.blend NO_FIT=1 scripts/v5/run.sh output/v7 include_structure=true support=normal
+SUPPORT=tree /Applications/Blender.app/Contents/MacOS/Blender -b -P scripts/v5/structure.py -- output/v7
+```
+All 12 parts are 1 piece with 0 non-manifold edges, and there are no warnings. The black plate parts went
+from 68.3 to 68.9 g, with support (normal) going from 34.1 to 33.2 g. The red plate support went from 40.3
+to 37.7 g. The grey plate is unchanged.
+`run.sh` printed "log.txt: No such file" on a fresh output folder (harmless); it now creates the log first.
