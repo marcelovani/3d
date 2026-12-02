@@ -3,19 +3,24 @@
 # released between pieces. A watchdog kills Blender above LIMIT_KB (default 4 GB).
 # Pieces whose STL already exists are skipped, so a stopped run can be resumed.
 # Usage: scripts/v5/run.sh [out dir] [piece ...]   (from Models/Engine; no pieces = all, biggest first)
+# Output (Marcelo 2026-12-02), everything centred on the origin:
+#   <out>/parts/   each part's .stl and .blend
+#   <out>/main/    engine.blend (every part together), engine-<colour>.stl, contact-sheet.png
+#   <out>/plates/  plate-<colour>.stl and .blend, the parts turned and laid out to print
 set -u
 cd "$(dirname "$0")/../.."
 B=/Applications/Blender.app/Contents/MacOS/Blender
 SRC=${SRC:-source/engine-parts.blend}
 OUT=${1:-output/v5}; shift 2>/dev/null || true
 LIMIT_KB=${LIMIT_KB:-4000000}
-mkdir -p "$OUT"
+P="$OUT/parts"
+mkdir -p "$P"
 NAMES="$*"
 [ -z "$NAMES" ] && NAMES=$($B -b "$SRC" --python-expr "import bpy
 for o in sorted((o for o in bpy.data.objects if o.type=='MESH'), key=lambda o:-len(o.data.polygons)): print('NAME', o.name)" 2>/dev/null | awk '/^NAME /{print $2}')
 for n in $NAMES; do
-  [ -f "$OUT/$n.stl" ] && { echo "skip $n"; continue; }
-  $B -b -P scripts/v5/scan.py -- "$SRC" "$OUT" "$n" >> "$OUT/log.txt" 2>&1 &
+  [ -f "$P/$n.stl" ] && { echo "skip $n"; continue; }
+  $B -b -P scripts/v5/scan.py -- "$SRC" "$P" "$n" >> "$OUT/log.txt" 2>&1 &
   P=$!; PEAK=0
   while kill -0 $P 2>/dev/null; do
     R=$(ps -o rss= -p $P 2>/dev/null | tr -d ' '); R=${R:-0}
@@ -25,8 +30,13 @@ for n in $NAMES; do
   done
   echo "$n peak $((PEAK/1024)) MB $(grep "LOG [0-9]* $n G" "$OUT/log.txt" | tail -1 | cut -d' ' -f6-)"
 done
-# make parts that sit on each other fit (pulley holes opened to their pins, pockets cut for them)
-$B -b -P scripts/v5/fit.py -- "$OUT" 2>&1 | grep -E "^FIT|Error"
-# every part together in its print colour: engine.blend, and one STL per colour (engine-<colour>.stl)
+# make parts that sit on each other fit (pulley holes opened to their pins, pockets cut for them).
+# NO_FIT=1 skips it: v6 has holes for metal pins instead of printed pins (Marcelo 2026-11-22).
+[ -z "${NO_FIT:-}" ] && $B -b -P scripts/v5/fit.py -- "$P" 2>&1 | grep -E "^FIT|Error"
+# each part's .blend as a normal file that opens with the part showing, centred
+$B -b -P scripts/v5/partblends.py -- "$P" 2>&1 | grep -E "Error"
+# every part together in its print colour: main/engine.blend, and one STL per colour
 $B -b -P scripts/v5/assemble.py -- "$OUT" 2>&1 | grep -E "^ASSEMBLE|Error"
-$B -b "$OUT/engine.blend" -P scripts/v5/sheet.py -- "$OUT/contact-sheet.png" 4 2>&1 | grep -E "SHEET|Error"
+$B -b "$OUT/main/engine.blend" -P scripts/v5/sheet.py -- "$OUT/main/contact-sheet.png" 4 2>&1 | grep -E "SHEET|Error"
+# print plates: each colour's parts turned for the least support and laid out on the bed
+$B -b "$OUT/main/engine.blend" -P scripts/v5/plates.py 2>&1 | grep -E "^PLATE|Error"

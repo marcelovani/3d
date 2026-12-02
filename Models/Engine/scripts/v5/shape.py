@@ -131,6 +131,14 @@ def block(M, org, G, TR, surface):
     holes = ~top & ~dil2(flood(border, dil2(top, n), (0, 1)), n); del border, top
     Cx = np.zeros(shape[:2] + (k2 - k0,), bool); Cx[:, :, :k1 - k0] = C; del C
     Cx[:, :, kU - k0:] |= holes & U[:, :, None]; del holes
+    # the pulley axes stay exactly as scanned: no fill and no hollowing there. The crank pulley's hole
+    # leads into the crankcase, so it counted as inside and was filled shut (v6, 2026-11-22: Marcelo puts
+    # metal pins in those holes after printing).
+    keep = np.zeros_like(Cx)
+    for p in ('crank_pulley', 'alternator_pulley'):
+        plo, phi = box(TR[p]); py, pz = (plo[1] + phi[1]) / 2, (plo[2] + phi[2]) / 2
+        keep[:ix(0, phi[0] + KEEP_DEPTH)] |= (np.hypot(Y[:, None] - py, Z[None, k0:k2] - pz) < KEEP_R)[None]
+    Cx &= ~keep
     near = Cx.copy(); near[:, :, kU - k0:] |= U[:, :, None]
     sl = (slice(None), slice(None), slice(k0, k2))
     F = M[sl] | Cx
@@ -138,11 +146,7 @@ def block(M, org, G, TR, surface):
     # with the crankcase (so it opens at the top and bottom and never leaves a sealed hole)
     E = ~dil2(~F, max(1, int(round(WALL / G)))) & dil2(near, max(1, int(round(REACH / G)))); del near
     H = flood(E & Cx, ~E, (0, 1, 2)); del E, Cx
-    # never hollow around the pulley pins
-    for p in ('crank_pulley', 'alternator_pulley'):
-        plo, phi = box(TR[p]); py, pz = (plo[1] + phi[1]) / 2, (plo[2] + phi[2]) / 2
-        near = np.hypot(Y[:, None] - py, Z[None, k0:k2] - pz) < KEEP_R
-        H[:ix(0, phi[0] + KEEP_DEPTH)] &= ~near[None]
+    H &= ~keep; del keep                                  # never hollow around the pulley axes
     # no ceilings inside (printed upright, a ceiling needs supports): going up, the hollow may only stay
     # or widen. Built from the top down: each slice's hollow is cut back to the one above it, plus one
     # voxel every second slice (about 27 degrees from vertical, inside Cura's 35 degree support angle).

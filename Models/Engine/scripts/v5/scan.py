@@ -15,6 +15,7 @@ ONLY = set(argv[2:])
 import bpy, bmesh, numpy as np, openvdb as vdb
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shape as shaping                          # per-part reshaping before meshing (shape.py)
+import stlout                                     # STL export centred on the part (stlout.py)
 
 LENGTH = 150.0      # mm, fan to flywheel (x)
 ROTS = 12           # extra scan rotations, 6 directions each
@@ -207,8 +208,7 @@ for name, T in sorted(TR.items(), key=lambda kv: -len(kv[1])):
         M = shaping.SHAPES[name](M, org, G, TR, surface)
     holder = [M]; del M
     o = to_mesh(holder, org, G, name)
-    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
-    bpy.ops.wm.stl_export(filepath=os.path.join(OUT, name + '.stl'), export_selected_objects=True)
+    stlout.export([o], os.path.join(OUT, name + '.stl'))
     bpy.data.libraries.write(os.path.join(OUT, name + '.blend'), {o}, fake_user=True)   # keeps the topology STL loses (fit.py)
     bpy.data.objects.remove(o)                         # free before the next piece
 

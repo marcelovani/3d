@@ -6,7 +6,8 @@
 # Usage: blender -b -P fit.py -- <scan dir>     (rewrites the STLs it changes, in place; safe to rerun)
 import sys, os
 OUT = sys.argv[sys.argv.index('--') + 1]
-import bpy, bmesh, numpy as np, openvdb as vdb
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy, bmesh, numpy as np, openvdb as vdb, stlout, blendio
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
@@ -19,13 +20,10 @@ def log(*a): print('FIT', *a, flush=True)
 def load(name):
     # the .blend scan.py writes next to each STL keeps the mesh's real topology: an STL has every triangle
     # on its own, and welding it back merges surfaces that only touch, which the boolean then refuses
-    with bpy.data.libraries.load(os.path.join(OUT, name + '.blend')) as (src, dst): dst.objects = [name]
-    o = dst.objects[0]; bpy.context.scene.collection.objects.link(o); o.use_fake_user = False
+    o = blendio.load_part(os.path.join(OUT, name + '.blend'), name)
     log(name, 'loaded, non-manifold edges', nonmanifold(o))
     return o
-def save(o):
-    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
-    bpy.ops.wm.stl_export(filepath=os.path.join(OUT, o.name + '.stl'), export_selected_objects=True)
+def save(o): stlout.export([o], os.path.join(OUT, o.name + '.stl'))
 def verts(o): return np.array([tuple(v.co) for v in o.data.vertices])
 def nonmanifold(o):
     bm = bmesh.new(); bm.from_mesh(o.data); n = sum(1 for e in bm.edges if not e.is_manifold); bm.free(); return n
