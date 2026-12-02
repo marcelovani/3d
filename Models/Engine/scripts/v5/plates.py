@@ -9,12 +9,14 @@
 #      first, lowest-left free spot on a 1 mm grid, GAP mm apart, either way round). Whatever doesn't fit
 #      goes on another plate.
 #   3. The packed group is centred on the bed, and the bed's centre is the origin.
+# Parts in shape.PRINT_DOWN (the manifolds) keep that direction: their channels were shaped for it.
 # Writes <scan dir>/plates/plate-<colour>[-n].stl (centred, stlout.py) and plate-<colour>[-n].blend (that
 # plate's parts on its bed, mm), and prints each part's choice.
 # Usage: blender -b <scan dir>/main/engine.blend -P plates.py
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, numpy as np, colours, stlout, blendio
+from shape import PRINT_DOWN     # parts whose print direction is fixed (manifold channels: pointed roofs on top)
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
@@ -125,6 +127,8 @@ for o in parts:
     res = [(d,) + support(o, arrays, tree, d, rng) for d in candidates()]
     least = min(r[1] for r in res)
     d, vol, height = min((r for r in res if r[1] <= least * 1.05 + 0.05), key=lambda r: r[2])
+    if o.name in PRINT_DOWN:                    # fixed by shape.py: its channels were shaped for this way up
+        d, vol, height = min(res, key=lambda r: (Vector(PRINT_DOWN[o.name]).normalized() - r[0]).length)
     worst = max(r[1] for r in res)
     dims[o.name] = place_down(o, d)
     print('PLATE %-18s down %-15s support %5.1f cm3 (worst way %5.1f), height %5.1f mm, footprint %.0f x %.0f mm'

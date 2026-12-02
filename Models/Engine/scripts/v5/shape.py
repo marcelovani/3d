@@ -1,4 +1,5 @@
-# Reshape a scanned part in voxel space, before it is meshed. Called by scan.py for the parts in SHAPES.
+# Reshape a scanned part in voxel space, before it is meshed. Called by scan.py for the parts in SHAPES:
+# the block (below) and both manifolds (air channels, further down).
 #
 # block (Marcelo 2026-11-21: 218 g in Cura, mostly walls and supports for detail nobody sees):
 #   1. the crankcase gets a plain inside. Its inside (webs, ribs, bores) and the deck on top (the plate
@@ -220,4 +221,109 @@ def block(M, org, G, TR, surface):
     return M
 
 
-SHAPES = {'block': block}
+# --- manifolds: air channels (Marcelo 2026-12-02) ---------------------------------------------------
+# Air comes in through the intake and smoke goes out through the exhaust, so both need open pipes. The
+# source has them, but the scan fills them: from inside a bent pipe no straight ray gets out. So:
+#   1. the inside is found by flooding from outside through the part's own surface: whatever the flood
+#      reaches but the scan called solid is the inside of the pipes (and the plenum and carburettor body).
+#   2. the pipe walls are thickened inward by CH_WALL_ADD, so they print (source walls are thin).
+#   3. no supports inside: printed the way PRINT_DOWN says, every roof inside is made pointed, no steeper
+#      than CH_ANGLE from vertical (Cura's support angle on this printer is 35), so a round pipe becomes
+#      a teardrop inside its circle. Done in a grid turned so up is +z, slice by slice from the top: a
+#      slice's channel stays where it is under the channel (or open air) above, grown by the slope, or on
+#      its own middle line (ridge), where a roof starts as a line one voxel wide.
+#   4. only channel connected to the outside is kept; pockets left closed off stay solid.
+# Channel sizes follow the source pipes (about 6 mm inside on v7). Review CH_WALL_ADD if the model is
+# scaled down (Marcelo: "we may scale the model down at some point").
+CH_WALL_ADD = 0.4   # mm, pipe walls thickened inward by this
+CH_ANGLE = 30.0     # degrees from vertical, steepest roof inside a channel (35 in Cura, 5 to spare)
+# print direction of each part: the direction that points down onto the bed. plates.py uses the same, so
+# the pointed roofs end up on top. (These were plates.py's own choices for v7 before the channels.)
+PRINT_DOWN = {'exhaust_manifold': (0.0, 0.70710678, 0.70710678), 'intake_manifold': (0.0, 1.0, 0.0)}
+
+
+def ero2(a, n):
+    return ~dil2(~a, n)
+
+
+def ridge(h):
+    """The middle line of each slice's hollow (h is [x, y, 1]): voxels at least as deep inside it as their
+    8 neighbours. A closed roof has nothing open above it, so it can only start from a line like this."""
+    d = np.zeros(h.shape, np.int16); e = h.copy()
+    while e.any(): d += e; e = ero2(e, 1) & e
+    m = d.copy()
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            xs = slice(max(dx, 0), d.shape[0] + min(dx, 0)); xd = slice(max(-dx, 0), d.shape[0] + min(-dx, 0))
+            ys = slice(max(dy, 0), d.shape[1] + min(dy, 0)); yd = slice(max(-dy, 0), d.shape[1] + min(-dy, 0))
+            np.maximum(m[xd, yd], d[xs, ys], out=m[xd, yd])
+    return h & (d >= m)
+
+
+def turn_to_up(down):
+    """Rotation matrix taking the print's down direction to -z (so up is +z)."""
+    d = np.array(down, float); d /= np.linalg.norm(d); t = np.array([0.0, 0.0, -1.0])
+    v = np.cross(d, t); c = float(d @ t)
+    if np.linalg.norm(v) < 1e-9: return np.eye(3) if c > 0 else np.diag([1.0, -1.0, -1.0])
+    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + K + K @ K / (1 + c)
+
+
+def manifold(M, org, G, TR, surface, name):
+    shape = M.shape; vox = lambda n: n * G ** 3 / 1000
+    # 1. the inside: reached by a flood from outside, but solid to the scan
+    W = dil6(surface(TR[name]))
+    edge = np.zeros(shape, bool); edge[[0, -1]] = True; edge[:, [0, -1]] = True; edge[:, :, [0, -1]] = True
+    E = M & flood(edge, W, (0, 1, 2)); del W, edge
+    # 2. thicker walls: the source's walls grow into the inside
+    C = E.copy(); Wsrc = M & ~E
+    for _ in range(max(1, int(round(CH_WALL_ADD / G)))): Wsrc = dil6(Wsrc)
+    C &= ~Wsrc; del Wsrc
+    log('%s: inside found %.1f cm3, after thicker walls %.1f cm3' % (name, vox(E.sum()), vox(C.sum()))); del E
+    # 3. pointed roofs, in a grid turned so the print's up is +z
+    R = turn_to_up(PRINT_DOWN[name])
+    idx = np.argwhere(M); c0 = org + (idx.min(0) + 0.5) * G; c1 = org + (idx.max(0) + 0.5) * G; del idx
+    corners = np.array([[x, y, z] for x in (c0[0], c1[0]) for y in (c0[1], c1[1]) for z in (c0[2], c1[2])])
+    rc = corners @ R.T; ro = rc.min(0) - 2 * G; rs = tuple(np.ceil((rc.max(0) - ro) / G).astype(int) + 4)
+    def back(k):
+        """original-grid index of every voxel in slice k of the turned grid, and which are in range"""
+        i, j = np.meshgrid(np.arange(rs[0]), np.arange(rs[1]), indexing='ij')
+        P = np.stack([ro[0] + (i + 0.5) * G, ro[1] + (j + 0.5) * G, np.full(i.shape, ro[2] + (k + 0.5) * G)], -1)
+        ii = np.floor((P @ R - org) / G).astype(np.int32)    # P @ R = R^T p, back to the scan frame
+        ok = np.all((ii >= 0) & (ii < shape), -1)
+        return ii, ok
+    Cr = np.zeros(rs, bool); Ar = np.ones(rs, bool)          # channel, and open air, in the turned grid
+    for k in range(rs[2]):
+        ii, ok = back(k); a, b, cc = ii[..., 0][ok], ii[..., 1][ok], ii[..., 2][ok]
+        Cr[..., k][ok] = C[a, b, cc]; Ar[..., k][ok] = ~M[a, b, cc]
+    before = int(Cr.sum())
+    slope = np.tan(np.radians(CH_ANGLE))
+    for k in range(rs[2] - 2, -1, -1):                       # top down: each slice's roof from the one above
+        h = Cr[..., k:k + 1]
+        if not h.any(): continue
+        steps = int(np.floor((k + 1) * slope)) - int(np.floor(k * slope))   # grow 0 or 1 voxel this slice
+        above = Cr[..., k + 1:k + 2] | Ar[..., k + 1:k + 2]
+        allowed = dil2(above, steps) if steps else above
+        Cr[..., k:k + 1] = h & (allowed | ridge(h))
+    log('%s: pointed roofs (up = %s) took %.1f cm3 back' % (name, tuple(round(-x, 2) for x in PRINT_DOWN[name]), vox(before - int(Cr.sum()))))
+    del Ar
+    # back to the scan grid: a channel voxel stays only if its place in the turned grid is still channel
+    pts = np.argwhere(C); keep = np.zeros(len(pts), bool)
+    for a in range(0, len(pts), 2_000_000):
+        P = org + (pts[a:a + 2_000_000] + 0.5) * G
+        jj = np.floor((P @ R.T - ro) / G).astype(np.int32)
+        ok = np.all((jj >= 0) & (jj < rs), 1)
+        kk = np.zeros(len(P), bool); kk[ok] = Cr[jj[ok, 0], jj[ok, 1], jj[ok, 2]]; keep[a:a + 2_000_000] = kk
+    del Cr
+    C[:] = False; C[tuple(pts[keep].T)] = True; del pts, keep
+    # 4. only channel that reaches the outside
+    air = ~M
+    C = flood(C & dil6(air), ~C, (0, 1, 2)); del air
+    M &= ~C
+    log('%s: channel %.1f cm3, part %.1f cm3' % (name, vox(C.sum()), vox(M.sum())))
+    return M
+
+
+SHAPES = {'block': block,
+          'exhaust_manifold': lambda M, org, G, TR, surface: manifold(M, org, G, TR, surface, 'exhaust_manifold'),
+          'intake_manifold': lambda M, org, G, TR, surface: manifold(M, org, G, TR, surface, 'intake_manifold')}

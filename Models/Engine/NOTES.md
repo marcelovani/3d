@@ -798,3 +798,36 @@ less. Blender can't slice, but Cura's slicer runs from the command line (we used
   on the grey plate. It is also slower. Preview files are named by support type, so both can be compared.
 - Most of the grey plate's support stands around the block's outside, under the side bosses and ribs
   (rendered from the front-left).
+
+## Manifold air channels (2026-12-02)
+
+Marcelo: the manifolds must be hollow so air (and later smoke) flows, and supports must not block them.
+
+- Checked the v7 exhaust manifold scan with 12 cross-sections: most pipe sections are solid. The scanner
+  counts space it can't see from outside as solid, and inside a bent pipe it can't see far. Only small
+  pockets are left (10–143 mm² per slice).
+- Options were: (a) the script cuts a teardrop channel that needs no support, (b) split the manifold and
+  glue, (c) supports from the bed only, (d) a Cura support blocker inside the channel.
+- Cura's support angle on the Ender 3 Pro profile is 35° from vertical (`atan(line width / 2 / layer height)`
+  in `creality_base.def.json`: 0.4 / 2 / 0.28).
+- Decisions (Marcelo): both manifolds (intake and exhaust); channel 5 mm. **Review the channel size if the
+  model is scaled down later.**
+- `images/v7-manifold-channel.png`: what (a) looks like in cross-section. Marcelo chose (a).
+- Found: the source manifolds already have real pipe insides. A flood fill from outside through the part's
+  own surface reaches them (exhaust 3.5 cm3: all 4 pipes, collector and outlet; intake 7.2 cm3: runners,
+  plenum, carburettor body). The scan filled them only because it can't see round bends. So the channels
+  follow the real pipes, about 6 mm inside, instead of a drawn 5 mm path.
+- Done in `shape.py` (`manifold`): flood to find the inside, walls grown inward 0.4 mm, pointed roofs (30°
+  from vertical) in a grid turned to the print direction, closed-off pockets kept solid. v7: exhaust
+  channel 2.3 cm3 (part 12.1 cm3), intake 3.3 cm3 (part 28.9 cm3).
+- `plates.py` now always prints parts in `shape.PRINT_DOWN` that way up (the manifolds: plates.py's own
+  v7 choices), so the pointed roofs end up on top.
+- Bugs on the way: (1) trimming roofs slice by slice from the top removed every closed roof, because a
+  closed pipe has nothing open above it. Fixed by letting a roof start on each slice's middle line (ridge).
+  (2) A 2 mm flat strip left for bridging still got support, so it went.
+- Support left inside, measured on the sliced black plate: exhaust 0 g, intake 0.01 g (about 4 cm of
+  line) with a strict check, at most 0.07 g and 0.13 g with a loose one. A first count said much more,
+  but it included support in the gaps between pipes. Marcelo: a wire can clear that, so no support blocker
+  for now. If a printed pipe turns out blocked, the channel can be saved as a Cura support blocker
+  (anti-overhang mesh) and used when slicing.
+- Black plate with channels, normal supports: parts 68.3 g, support 34.1 g, 8.1 h.

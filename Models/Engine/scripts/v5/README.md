@@ -63,6 +63,17 @@ object property `assembled_at`.
    - every loose piece the hollowing cuts off is dropped. One of 0.5 cm³ or more prints a `WARNING` with
      its size and place: the source probably needs fixing there;
    - the alternator is filled solid inside its can, and sealed holes are filled.
+
+   And both manifolds (air in through the intake, smoke out through the exhaust), so their pipes are open:
+   - the pipe insides are found by flooding in from outside through the part's own surface. The scan
+     fills them, because from inside a bent pipe no straight ray gets out;
+   - the pipe walls grow inward by `CH_WALL_ADD` (0.4 mm), so they print. Channels are about 5–6 mm on v7;
+   - every roof inside a channel is made pointed, no steeper than `CH_ANGLE` (30°) from vertical, for the
+     way the part prints (`PRINT_DOWN`). Cura's support angle on this printer is 35°, so a round pipe becomes a
+     teardrop and needs no support inside (`images/v7-manifold-channel.png`). On v7 at most about 0.1 g of
+     support is left inside, which a wire can clear;
+   - pockets that don't reach the outside stay solid.
+   - **Review `CH_WALL_ADD` if the model is scaled down.**
 3. **`fit.py`** (skipped with `NO_FIT=1`): opens each pulley's hole to its pin and cuts a pocket for it in the
    host part.
 4. **`partblends.py`**: resaves each part `.blend` so it opens with the part showing, centred and coloured.
@@ -70,6 +81,7 @@ object property `assembled_at`.
 6. **`sheet.py`**: `main/contact-sheet.png`, every part numbered with where it sits.
 7. **`plates.py`**: the print plates. Each part is turned to need the least support (26 directions tested,
    faces steeper than 35° counted), turned flat to its smallest footprint, and packed on the bed by colour.
+   Parts in `shape.PRINT_DOWN` (the manifolds) always print the way their channels were shaped for.
 8. **`structure.py`** (only with `include_structure=true`): slices each plate with Cura's own engine and draws
    what it prints besides the parts. See below.
 
