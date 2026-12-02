@@ -14,7 +14,7 @@
 # Usage: blender -b <scan dir>/main/engine.blend -P plates.py
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bpy, numpy as np, colours, stlout
+import bpy, numpy as np, colours, stlout, blendio
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
@@ -170,5 +170,6 @@ for t in tags:
     for u, cl in colls.items():
         if u != t and cl.name in scene.collection.children: scene.collection.children.unlink(cl)
     if colls[t].name not in scene.collection.children: scene.collection.children.link(colls[t])
+    blendio.frame_view([o for o in colls[t].objects if o.type == 'MESH'])
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'plate-%s.blend' % t), copy=True)
     print('PLATE saved', os.path.join(OUT, 'plate-%s.blend' % t), flush=True)

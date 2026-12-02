@@ -26,5 +26,6 @@ for f in sorted(glob.glob(os.path.join(OUT, '*.blend'))):
     o.data.transform(Matrix.Translation(-mid)); o['assembled_at'] = list(mid)
     sc.unit_settings.system = 'METRIC'; sc.unit_settings.scale_length = 0.001; sc.unit_settings.length_unit = 'MILLIMETERS'
     colours.apply([o], collections=False)
+    blendio.frame_view([o])
     bpy.ops.wm.save_as_mainfile(filepath=f)
     print('PARTBLEND', name, colours.colour_of(name), flush=True)

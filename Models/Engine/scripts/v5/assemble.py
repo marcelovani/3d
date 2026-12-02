@@ -26,6 +26,7 @@ colours.apply(objs)
 pts = [Vector(c) for o in objs for c in o.bound_box]
 mid = Vector([(min(p[i] for p in pts) + max(p[i] for p in pts)) / 2 for i in range(3)])
 for o in objs: o.data.transform(Matrix.Translation(-mid))
+blendio.frame_view(objs)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(MAIN, 'engine.blend'))
 stlout.export(objs, os.path.join(MAIN, 'engine.stl'))      # every part, one STL, like engine.blend
 for c in colours.RGBA:
