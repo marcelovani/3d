@@ -144,7 +144,18 @@ def block(M, org, G, TR, surface):
     F = M[sl] | Cx
     # what goes: near the inside (within REACH of it) and more than WALL from the outside, in one piece
     # with the crankcase (so it opens at the top and bottom and never leaves a sealed hole)
-    E = ~dil2(~F, max(1, int(round(WALL / G)))) & dil2(near, max(1, int(round(REACH / G)))); del near
+    nt = max(1, int(round(WALL / G)))
+    E = ~dil2(~F, nt) & dil2(near, max(1, int(round(REACH / G)))); del near
+    # ...and WALL from the outside up and down too. Measured only across each slice, it cut slits through
+    # the side walls where air is right above or below them (under the top rail, over the lower ledge;
+    # Marcelo 2026-12-02). Only the crankcase's own openings may be cut through: above the slab its outline
+    # (U) and below it its bottom slice count as solid here.
+    Fm = F.copy(); Fm[:, :, kU - k0:] |= U[:, :, None]       # the open top: the deck goes, so air there doesn't count
+    Fz = np.concatenate([np.repeat(Cx[:, :, :1] | F[:, :, :1], nt, axis=2), Fm,
+                         np.repeat(U[:, :, None], nt, axis=2)], axis=2); del Fm
+    for d in range(1, nt + 1):
+        E &= Fz[:, :, nt + d:nt + d + F.shape[2]] & Fz[:, :, nt - d:nt - d + F.shape[2]]
+    del Fz
     H = flood(E & Cx, ~E, (0, 1, 2)); del E, Cx
     H &= ~keep; del keep                                  # never hollow around the pulley axes
     # no ceilings inside (printed upright, a ceiling needs supports): going up, the hollow may only stay

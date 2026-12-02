@@ -196,7 +196,7 @@ for name, T in sorted(TR.items(), key=lambda kv: -len(kv[1])):
     size = (T.reshape(-1, 3).max(0) - T.reshape(-1, 3).min(0)).max()
     G = float(np.clip(size / 450, 0.08, 0.25))
     M, org, G = scan(T, G)
-    if name in shaping.SHAPES:
+    if name in shaping.SHAPES and not os.environ.get('NO_SHAPE'):   # NO_SHAPE=1: plain scan, for comparing
         def surface(T2, org=org, G=G, sh=M.shape):
             """surface voxels of another part's triangles, in this grid"""
             Sv = np.zeros(sh, bool)
