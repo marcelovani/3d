@@ -21,11 +21,11 @@ for o in sorted((o for o in bpy.data.objects if o.type=='MESH'), key=lambda o:-l
 for n in $NAMES; do
   [ -f "$P/$n.stl" ] && { echo "skip $n"; continue; }
   $B -b -P scripts/v5/scan.py -- "$SRC" "$P" "$n" >> "$OUT/log.txt" 2>&1 &
-  P=$!; PEAK=0
-  while kill -0 $P 2>/dev/null; do
-    R=$(ps -o rss= -p $P 2>/dev/null | tr -d ' '); R=${R:-0}
+  PID=$!; PEAK=0
+  while kill -0 $PID 2>/dev/null; do
+    R=$(ps -o rss= -p $PID 2>/dev/null | tr -d ' '); R=${R:-0}
     [ "$R" -gt "$PEAK" ] && PEAK=$R
-    if [ "$R" -gt "$LIMIT_KB" ]; then kill $P; echo "KILLED $n at $((R/1024)) MB"; fi
+    if [ "$R" -gt "$LIMIT_KB" ]; then kill $PID; echo "KILLED $n at $((R/1024)) MB"; fi
     sleep 1
   done
   echo "$n peak $((PEAK/1024)) MB $(grep "LOG [0-9]* $n G" "$OUT/log.txt" | tail -1 | cut -d' ' -f6-)"
