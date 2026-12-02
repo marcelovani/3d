@@ -20,6 +20,7 @@ NAMES="$*"
 for o in sorted((o for o in bpy.data.objects if o.type=='MESH'), key=lambda o:-len(o.data.polygons)): print('NAME', o.name)" 2>/dev/null | awk '/^NAME /{print $2}')
 for n in $NAMES; do
   [ -f "$P/$n.stl" ] && { echo "skip $n"; continue; }
+  L0=$(wc -l < "$OUT/log.txt" 2>/dev/null || echo 0)
   $B -b -P scripts/v5/scan.py -- "$SRC" "$P" "$n" >> "$OUT/log.txt" 2>&1 &
   PID=$!; PEAK=0
   while kill -0 $PID 2>/dev/null; do
@@ -29,7 +30,11 @@ for n in $NAMES; do
     sleep 1
   done
   echo "$n peak $((PEAK/1024)) MB $(grep "LOG [0-9]* $n G" "$OUT/log.txt" | tail -1 | cut -d' ' -f6-)"
+  # pieces the shaping dropped that are big enough to mean the source needs fixing (shape.py WARN_LOOSE)
+  [ -f "$OUT/warnings.txt" ] && sed -i '' "/^$n: /d" "$OUT/warnings.txt"     # this part's old warnings
+  tail -n +$((L0 + 1)) "$OUT/log.txt" | grep "WARNING" | sed "s/^SHAPE /$n: /" | tee -a "$OUT/warnings.txt"
 done
+[ -s "$OUT/warnings.txt" ] && printf '\n!!!!!!!! WARNINGS: parts lost pieces, check the source (%s) !!!!!!!!\n%s\n\n' "$OUT/warnings.txt" "$(cat "$OUT/warnings.txt")"
 # make parts that sit on each other fit (pulley holes opened to their pins, pockets cut for them).
 # NO_FIT=1 skips it: v6 has holes for metal pins instead of printed pins (Marcelo 2026-11-22).
 [ -z "${NO_FIT:-}" ] && $B -b -P scripts/v5/fit.py -- "$P" 2>&1 | grep -E "^FIT|Error"

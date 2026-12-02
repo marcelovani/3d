@@ -16,6 +16,7 @@ REACH = 6.0       # mm, how far from the crankcase's inside material may go: web
 TOP_SPAN = 5.0    # mm, the crankcase's outline this far below the head carries on up through the deck
 KEEP_R = 8.0      # mm, material this close to a pulley pin's axis is never hollowed
 KEEP_DEPTH = 15.0 # mm, ... for this far behind the pulley
+WARN_LOOSE = 0.5  # cm3, a loose piece this big or bigger is dropped with a WARNING (smaller ones quietly)
 
 
 DEBUG = None      # a dict to receive intermediate grids (dev only)
@@ -170,23 +171,27 @@ def block(M, org, G, TR, surface):
     log('crankcase hollowed: removed %.1f cm3, block %.1f -> %.1f cm3' % (
         vox(H.sum()), vox(M.sum()), vox(M.sum() - M[sl].sum() + F.sum())))
     M[sl] = F; del F
-    # hollowing must not cut anything off: a piece held on only through the inside (part of the rear plate
-    # was) gets the removed material within REACH of it back. Repeated until everything hangs together.
+    # loose bits: hollowing can cut off a piece that was held on only through the inside. Every loose piece
+    # is dropped, never reconnected (putting material back grew 6 mm pyramids inside the crankcase;
+    # Marcelo 2026-12-02). A piece of WARN_LOOSE or more means the source probably needs fixing there, so
+    # it is reported as a WARNING with its size and place, and run.sh shows it.
     clo, chi = box(TR['crank_pulley'])
     anchor = np.zeros(shape, bool)                         # the crank pin: never hollowed, part of the block
     anchor[:ix(0, chi[0] + KEEP_DEPTH)] = (np.hypot(Y[:, None] - cy, Z[None, :] - cz) < KEEP_R)[None]
-    removed = np.zeros(shape, bool); removed[sl] = H; del H
-    for attempt in range(4):
-        Mm = smooth(M) >= 0.5                              # what the mesh will keep (thin bridges vanish)
-        loose = Mm & ~flood(anchor & Mm, ~Mm, (0, 1, 2)); del Mm
-        cut = loose & dil6(removed)                        # loose and touching what was taken away
-        if not cut.any(): break
-        back = cut
-        for _ in range(int(round(REACH / G))): back = dil6(back)
-        back &= removed
-        M |= back; removed &= ~back
-        log('reconnected %d loose voxels: %.1f cm3 put back' % (int(cut.sum()), vox(back.sum())))
-    del removed, anchor
+    Mm = smooth(M) >= 0.5                                  # what the mesh will keep (thin bridges vanish)
+    todo = Mm & ~flood(anchor & Mm, ~Mm, (0, 1, 2)); del Mm, anchor, H
+    small = 0
+    while todo.any():
+        seed = np.zeros(shape, bool); seed[tuple(np.argwhere(todo)[0])] = True
+        piece = flood(seed, ~todo, (0, 1, 2)); todo &= ~piece
+        M &= ~dil6(piece)                                  # with the thin edge the blur would have hidden
+        v = vox(piece.sum())
+        if v < WARN_LOOSE: small += v; continue
+        w = np.argwhere(piece); lo, hi = w.min(0), w.max(0)
+        log('WARNING loose piece dropped: %.2f cm3 at x %.0f..%.0f y %.0f..%.0f z %.0f..%.0f mm (check the source there)'
+            % (v, X[lo[0]], X[hi[0]], Y[lo[1]], Y[hi[1]], Z[lo[2]], Z[hi[2]]))
+    del todo
+    if small: log('dropped small loose bits: %.2f cm3' % small)
 
     # --- 2. the alternator, solid inside its can
     plo, phi = box(TR['alternator_pulley']); py, pz = (plo[1] + phi[1]) / 2, (plo[2] + phi[2]) / 2
