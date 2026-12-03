@@ -1026,3 +1026,75 @@ plate and the gear. Checks: the plate touches nothing in the block, the box stil
 the screw holes still line up.
 Marcelo: not so long, down to the axle at most. The front plate now stops 0.3 mm above the rod (z -50.6),
 one piece 12 mm wide (y 88-100), no slot; it covers the top of the crank 30T. Checks as before all pass.
+
+### strip16: smoke generator, concept (2026-12-03)
+
+Marcelo: copy strip15 to strip16; on the cylinder head, a copy of the motor with a small fan to blow air out
+of the exhaust manifold; glycerine dropped in through the oil cap; an e-cig heating element to make smoke.
+`work/strip16.blend` is a plain copy of strip15. Sections of strip16 show the head and rocker cover are one
+hollow chamber (x 914-988, y 82-104, z -19 to 13), the oil cap on top at x 950.5-962.6, and the exhaust
+manifold (now named `exhaust_manifold.001`) on 4 ports at x 934.5, 950.5, 966.4, 982.3, z -14.7, about 4 mm.
+Concept drawing: `images/strip16-smoke-concept.png`. Air in at the front of the head; fan on the motor
+pushes it through the chamber; the only way out is an e-cig coil head standing in a glycerine tank under
+the oil cap (fill through the cap); the vapour goes over and down a duct beside the tank to a smoke box on
+the exhaust side wall, through holes into ports 3 and 4 (ports 1 and 2 stay closed), out of the exhaust.
+Heat: the coil runs about 200 C, PLA softens at 60 C, so the coil keeps its metal case and the tank and
+smoke box want PETG or ABS. Waiting for Marcelo's OK and the e-cig coil and fan sizes.
+Marcelo, better idea: no second motor. Tap the existing motor through gears (same ratio or faster, a
+turbo), suck air from the intake manifold and blow the smoke out of the exhaust manifold, through a
+housing that joins the two like a wind tunnel; design the housing and the fan.
+The intake ports (4, oval, about 4.7 x 2.5) are on the head's y 78-80 side at x 931.8, 947.4, 963.4, 979.5,
+z -13; the exhaust ports on the y 104-106 side at x 935-982, z -15. Concept: `images/strip16-turbo-concept.png`.
+A cross-flow fan (a drum about 11 mm across and 48 mm long, like an air conditioner's) along the head on a
+shaft at z -5.4, y 93.4; a housing inside the head, x 930-986: inlet duct from the intake ports, a scroll
+round the fan, an outlet over the coil to the exhaust ports; glycerine tank above under the oil cap with a
+wick to the coil. Drive in the gear layer x 931.5-934.5: motor 10T (z -32.4) -> idler A 22T (z -24.4, on the
+motor box) -> idler B 22T (z -13.4, on the housing) -> fan 10T (z -5.4): 1:1, motor speed; an 8T fan gear
+would give 1.25:1. Idler A goes up through a slot in the head floor. Idlers A and B mesh across the motor
+box and the head, so that joint needs play. Waiting for Marcelo.
+Marcelo: yes cross-flow; 1:1 for now, may need faster later; gears across the joint; coil sizes later, assume
+for now. Built with `scripts/v8/turbo.py` (strip15 -> strip16, collection `Turbo`):
+- Drive: idler A 22T (z -24.4) on a 2 mm pin in the motor box, idler B 22T (z -13.4) on a 2 mm pin pressed
+  into the housing's front wall, fan 10T (z -5.4) on a 2 mm steel fan shaft running in both housing end walls.
+  The motor box's bar over the gears (z -28.3..-26.3) was in idler A's way: removed; the front plate now goes
+  up to z -21.3 to hold idler A's pin. Slot in the head floor x 931-935, y 86.9-99.9 for the idlers.
+- Housing: x 935-985.8, sits on the head floor (z -17.8) 0.3 mm off the leaning side walls, back wall 0.3 mm
+  off the chamber's back; top at z 1.8. Inside: the fan cavity (r 6), an inlet duct open to the intake side
+  and an outlet duct open to the exhaust side (z -16.6..-7), a 4.8 mm wall under the fan between them so the
+  air has to go through the drum. Back top corners notched round the head-bolt bosses.
+- Fan: drum 11 mm across, 45.5 mm long, 12 blades 0.8 mm thick leaning forward, 2 end + 3 middle discs.
+- Tank: x 946-967, y 84-102, z 1.8-5.6 (the rocker cover's roof is only z 6.1-8.5), open on top under the
+  oil cap. Wick hole (2.2 mm) from the tank down to the coil.
+- Coil (assumed, not measured): bare coil 3.5 x 6 mm along x in the outlet duct at x 956, y 100.6, z -9;
+  two 1.2 mm wire holes through the housing floor. Wires not routed further yet.
+Checks: no clashes; the box with idler A still lifts straight out. Picture: `images/strip16-turbo-3d.png`.
+Marcelo: delete the stray head triangle (x 977.2, y 75-93.5, z -13, left by the strip14 hole cut): done in
+turbo.py. Block port 1: intake and exhaust port 1 sat in front of the housing, by the gears, bypassing the
+fan. Two 1.2 mm plates on the housing, x 928.6-935.5, z -17.8 to -8, along each wall (0.3 mm off it, clear of
+the idlers) close them; rays from the gear area into all of port 1 hit the plates first. No clashes.
+Marcelo: a gap between the motor box and the air tunnel; make it slot in. The gap (3.1 mm) was the head floor
+plus 1 mm under it. Marcelo: no floor at all (not just over the box). turbo.py now cuts the whole head floor
+out between the inside walls (x 915.9-986.1, y 85.3-101.45; the strips under the walls stay as the rim the
+head sits on) and deletes the lid the cut leaves. The housing has a foot over the box (x 935-966) down to the
+box top (z -21.3) with pockets for the box's two pads (0.1 mm round them), so it can't slide and idlers A and
+B are held by parts that touch. Behind the box (x 966-986) the housing's bottom stays at z -17.8, unsupported.
+Coil wire holes moved behind the box (x 968 and 970) so the wires don't hit the box. Also deletes the `Unused`
+collection and its objects (deleting the collection in Blender had left Cube and Cylinder.001 behind).
+Checks: no clashes; box + idler A still lift straight out. Saved Marcelo's file first as
+`work/strip16-before-floor.blend` (it matched the old build apart from the two objects).
+Marcelo: how do we make sure the air goes one way? The housing was symmetric (mirror-image ducts, a flat wall
+centred under the fan), which mostly stirs the air. Marcelo: motor direction is up to me; the air must go
+intake -> exhaust. Rebuilt as a proper cross-flow fan housing (turbo.py, SCROLL/TONGUE constants):
+- The fan turns so its top moves from the intake side to the exhaust side (seen from the pulley end the fan
+  turns anticlockwise; through the 3 meshes the motor and crank turn clockwise, like a real engine).
+- Scroll over the top: 0.6 mm off the drum at the inlet edge (165 deg), 1.0 at the top, opening to 3.0 mm
+  where it meets the outlet (-10 deg); the blades carry the air along it to the outlet.
+- Tongue under the drum at -75 deg, 0.6 mm off it, faces sloping to the floor at y 91 and 97.5: the air
+  can't come back round to the inlet.
+- Blades now lean forward in that direction (tips 0.45 rad ahead of the roots; they leaned the other way).
+- Inlet opening up to z -6.0, outlet up to the scroll's end (z -6.9); housing top now z 2.4.
+- Tank moved up onto the housing (z 2.4-6.2), narrowed to y 85-101 for the rocker cover, with a notch at
+  x 958.6-960.1 for a rib inside the rocker cover.
+If the smoke comes out of the intake, the motor is turning the wrong way: swap its two wires.
+Checks: no clashes. Pictures: `images/strip16-airflow.png` (cut across, with the air path),
+`images/strip16-turbo-3d.png`. Previous file kept as `work/strip16-before-scroll.blend`.
