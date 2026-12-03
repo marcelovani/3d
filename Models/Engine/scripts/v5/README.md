@@ -9,7 +9,10 @@ All scripts run in Blender 5.3 headless (`/Applications/Blender.app/Contents/Mac
 ## Quick start
 
 ```bash
-# the current version (v7): Marcelo's strip11, metal pins instead of printed pins
+# the current version (v8): strip14, 10 cm, at the source's own size
+MM_PER_UNIT=1000 SRC=source/engine-simplified-v8.blend NO_FIT=1 scripts/v5/run.sh output/v8
+
+# v7: Marcelo's strip11, stretched to 150 mm, metal pins instead of printed pins
 SRC=source/engine-simplified-v7.blend NO_FIT=1 scripts/v5/run.sh output/v7
 
 # the same, plus the print structure preview (supports drawn in Blender, grams per plate)
@@ -45,6 +48,7 @@ object property `assembled_at`.
 | `support_where=everywhere\|buildplate` | `everywhere` | `buildplate`: supports only from the bed, never standing on the part |
 | `layer=0.28` | `0.28` | layer height of the structure slice, mm (Cura's Low profile) |
 | `SRC=` (environment) | `source/engine-parts.blend` | the source `.blend` |
+| `MM_PER_UNIT=1000` (environment) | off | keep the source's own size (1 Blender unit = 1 m). Without it, every part is stretched so the engine is 150 mm fan to flywheel |
 | `NO_FIT=1` (environment) | off | skip `fit.py` (v6 and later have holes for metal pins) |
 | `NO_SHAPE=1` (environment) | off | scan the block plainly, without `shape.py` (to compare) |
 | `LIMIT_KB=` (environment) | `4000000` | kill a scan above this memory (4 GB) |
@@ -117,6 +121,9 @@ profile.
 | `stlout.py` | writes an STL centred on its own middle |
 | `blendio.py` | loads a part back to its place in the engine (`load_part`), and sets the view a `.blend` opens with (`frame_view`) |
 | `../v6/name.py` | v6: names Marcelo's strip10 pieces and colours them, saving strip11 |
+| `../v8/gear_drive.py` | strip12: the motor-to-crank gear drive (two pairs on a middle pin, 9:1), placed from the motor, crank pulley and flywheel. Writes `<out>.blend` and `.obj` to import into strip12. Set `MODULE`, teeth, widths and bores to the real gears. `blender -b work/strip12.blend -P scripts/v8/gear_drive.py -- work/gear-drive` |
+| `../v8/place_gears.py` | moves the `Gears` collection (motor, 4 gears, rod, pin) into place (motor set by MOTOR_DIST, MOTOR_ANGLE, MOTOR_TIP_X, PIN_SIDE), cuts the rod to length so the motor drives the crank, checks nothing cuts into the engine, and saves a copy. `blender -b work/strip12.blend -P scripts/v8/place_gears.py -- work/strip13.blend` |
+| `../v8/cut_holes.py` | cuts the `hole1`..`hole8` objects out of `cylinder_head` and saves a copy. The head isn't a closed solid, so each hole is cut from a small patch around it (Exact hole-tolerant, then Float, then Exact), welded back, and checked with rays. `blender -b work/strip13.blend -P scripts/v8/cut_holes.py -- work/strip14.blend` |
 
 ## Sources
 
@@ -125,3 +132,4 @@ profile.
 | `source/engine-parts.blend` | v5 |
 | `source/engine-simplified-v6.blend` | v6 (copy of strip11, first version) |
 | `source/engine-simplified-v7.blend` | v7 (Marcelo's strip11, better quality, middle removed) |
+| `source/engine-simplified-v8.blend` | v8 (strip14: 10 cm, head with 8 holes; the motor, gears, rod and pin and the `Cylinder` cutter left out) |

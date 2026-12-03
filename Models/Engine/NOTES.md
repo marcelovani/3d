@@ -846,3 +846,96 @@ All 12 parts are 1 piece with 0 non-manifold edges, and there are no warnings. T
 from 68.3 to 68.9 g, with support (normal) going from 34.1 to 33.2 g. The red plate support went from 40.3
 to 37.7 g. The grey plate is unchanged.
 `run.sh` printed "log.txt: No such file" on a fresh output folder (harmless); it now creates the log first.
+
+### strip12: 15 cm and a DC motor (2026-12-02)
+
+Marcelo: copy strip11 to `work/strip12.blend`, show it in cm, and scale it so the longest side is 15 cm (the
+printed size). Done: units Metric / Centimeters, everything scaled by 0.2255 and the scale applied, so it
+is now 14.75 x 13.18 x 15.0 cm. Then Marcelo added a `130 DC motor` (35 x 16 x 20 mm) inside the block,
+with its shaft parallel to the crank and pointing to the front.
+
+Measured in strip12: the crank pulley and flywheel share one axis, so one rod can carry both. The motor
+shaft is 18.3 mm from that axis. Gear drive ideas are drawn to scale in `images/strip12-gear-drive-ideas.png`:
+one pair (e.g. 12 + 60 teeth, module 0.5, 5:1), two pairs on a middle pin (9:1), or a worm. Waiting for
+the sizes of Marcelo's nylon gears (teeth, outside diameter, bore, thickness) and the motor shaft diameter.
+Decision (Marcelo): two pairs on a middle pin. Design it once the gear sizes are measured.
+
+### strip12: gear drive parts (2026-12-02)
+
+Marcelo: design the gear drive as a file to import into strip12. `scripts/v8/gear_drive.py` makes it from
+strip12's own positions: a 3 mm rod on the crank axis from the pulley to the flywheel, a 2 mm middle pin,
+and four gears (motor 10T -> middle 30T in one plane, middle 10T -> crank 30T in the plane in front, 9:1).
+The gears are placeholders at module 0.5, 3 mm thick: the middle pin then sits 10 mm from both shafts.
+Output: `work/gear-drive.blend` (collection `gear_drive`) and `work/gear-drive.obj`, already in place.
+Picture: `images/strip12-gear-drive.png`. Still to come once the gears are measured: their real sizes, and
+something in the block to hold the middle pin.
+
+### strip13: gears placed (2026-12-02)
+
+Marcelo imported the gear drive into strip12 as the collection `Gears` (with the motor) and asked for them
+to be put where the motor drives the crank, in a copy. He had moved the motor up to 6 mm above the crank
+axis, where the rod would go through it. A one-off check went
+round the crank at 16 and 19.5 mm: below it the motor cuts into the sump, and only straight above (75-105
+degrees) is it clear of the block. So the motor stays at his x and y, 18.3 mm above the crank axis
+(y 101.7, z -44.3 mm), shaft tip x 955.9 pointing to the front. Gear centres check out at 10.0 mm apart
+for both pairs, as module 0.5 10T + 30T needs. Only clash: the rod through the block walls (they need
+holes). Saved `work/strip13.blend`; strip12 untouched. Picture: `images/strip13-gears-placed.png`.
+Marcelo's own `Axel` cylinder is still there, on the same axis as `crank_rod_3_mm`.
+
+### strip13: engine down to 10 cm (2026-12-02)
+
+Marcelo: delete `Axel`, scale the engine (collection `Collection`) from 15 to 10 cm, keep the motor and
+gears their real size, save as strip13. The engine was scaled by 0.667 about its middle and the scale
+applied: 98.4 x 87.9 x 100 mm. The strip13 before this is `work/strip13-before-10cm.blend`.
+The motor then fits only straight above the crank, tip at x 925-945 mm (checked round the crank at 15
+degree steps). With the gears, only 19.8 mm from the crank axis is clear: nearer, the middle 30T cuts into
+the block. `place_gears.py` now takes the motor as distance and angle from the crank (MOTOR_DIST 19.8,
+MOTOR_ANGLE 90, MOTOR_TIP_X 935, PIN_SIDE 0) and was rerun on strip13. Only clash: the rod through the
+block walls. With module 0.5 10T + 30T pairs, 20 mm is the most the two pairs reach, so this has no
+margin: the real gear sizes decide whether it still fits.
+The crank rod is now cut to the engine's length too (100 mm, from 4 mm before the pulley to 4 mm past the flywheel); it was still 146 mm. Picture: `images/strip13-gears-placed.png`.
+
+### strip14: 8 holes in the head (2026-12-03)
+
+Marcelo made `cylinder_head` and `hole1`..`hole8` (cylinders, 4.7 mm across, 18.5 mm long) in strip13 and
+asked for the holes cut with a Boolean difference, saved as strip14.
+- The head has 3,930 open edges and sheets inside it, so a Boolean on the whole head failed: Exact left
+  holes 1, 3, 4 and 5 blocked by a sheet, Float blocked 6 of 8, Manifold returned nothing, and Exact with
+  hole tolerant + self intersection went over 4 GB and was killed.
+- A 0.15 mm voxel remesh first made it watertight and all 8 cut, but the remesh lost the thin walls (the
+  head came out as a lattice with gaps). Thrown away.
+- What worked, `scripts/v8/cut_holes.py`: cut each hole from a small patch of the head (every face whose
+  box reaches within 2 mm of the hole, so big faces crossing it are included), with all 8 holes as the
+  cutter (cutting one hole alone could refill a neighbour sharing a big face), Exact hole tolerant, then
+  Float, then plain Exact, weld the patch back, and retry holes still blocked. Hole 7 needed the retry.
+- Check: 12 rays along each hole, inside its radius, hit nothing, for all 8. Faces 49,167 -> 48,881. The
+  hole objects are kept, hidden. Picture: `images/strip14-head-holes.png`.
+
+## Version 8: strip14 at 10 cm (2026-12-03)
+
+Marcelo: regenerate the STLs as v8 from strip14. `source/engine-simplified-v8.blend` is strip14 without the
+`Gears` collection (motor, 4 gears, rod, pin: bought, not printed) and the `Cylinder` cutter. `scan.py`
+stretched every source to 150 mm fan to flywheel (`LENGTH`); it now takes `MM_PER_UNIT=1000` to keep the
+source's own size, since strip14 is already at print size.
+```
+MM_PER_UNIT=1000 SRC=source/engine-simplified-v8.blend NO_FIT=1 scripts/v5/run.sh output/v8 include_structure=true support=normal
+SUPPORT=tree /Applications/Blender.app/Contents/MacOS/Blender -b -P scripts/v5/structure.py -- output/v8
+```
+All 12 parts are 1 piece with 0 non-manifold edges, no warnings, peaks 0.8 to 2.1 GB. Engine 98.9 x 88.4 x
+100.4 mm. Plates (parts / support normal / support tree): black 22.0 / 12.8 / 11.4 g, grey 74.3 / 47.8 /
+47.3 g, red 18.4 / 12.7 / 11.1 g; about 3, 10 and 2-4 h.
+The manifold channels shrank with the scale: intake channel 4.1 -> 1.0 cm3, exhaust 2.3 -> 0.6 cm3, so
+roughly 3.5 mm across instead of 5-6 mm (`CH_WALL_ADD` is still 0.4 mm). Not reviewed further yet.
+Not in v8 yet: holes in the block walls for the crank rod, and room in the block for the motor and gears.
+
+### v8: how wide the manifold channels are (2026-12-03)
+
+Marcelo: air flow matters, how big is the cavity? `shape.py` now logs each manifold's channel bore: the
+widest round hole that fits in it, found by peeling the channel one voxel at a time. Measured by rescanning:
+| | v7 (150 mm) | v8 (10 cm) |
+|---|---|---|
+| intake | 7.9 mm | 4.9 mm |
+| exhaust | 5.7 mm | 3.5 mm |
+The pointed roofs make each channel taller than this where it is horizontal. `CH_WALL_ADD` (0.4 mm, each
+side) takes 0.8 mm off every bore. An OpenVDB closing on the finished STLs was tried first and gave wrong
+numbers (v7 intake 3.3 mm): a 2 mm closing can't fill a 5 mm pipe.

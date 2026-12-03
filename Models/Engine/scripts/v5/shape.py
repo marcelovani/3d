@@ -321,7 +321,17 @@ def manifold(M, org, G, TR, surface, name):
     C = flood(C & dil6(air), ~C, (0, 1, 2)); del air
     M &= ~C
     log('%s: channel %.1f cm3, part %.1f cm3' % (name, vox(C.sum()), vox(M.sum())))
+    channel_width(C, G, name)
     return M
+
+
+def channel_width(C, G, name):
+    """Log the pipe's bore: the widest round hole that fits in the channel (2 x how many one-voxel peels its
+    deepest voxel survives x G). Review it when the model is scaled (Marcelo 2026-12-03)."""
+    E = C.copy(); k = 0
+    while E.any() and k < 250:
+        k += 1; E = ~dil6(~E)
+    log('%s: channel bore about %.1f mm' % (name, 2 * k * G))
 
 
 SHAPES = {'block': block,

@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shape as shaping                          # per-part reshaping before meshing (shape.py)
 import stlout                                     # STL export centred on the part (stlout.py)
 
-LENGTH = 150.0      # mm, fan to flywheel (x)
+LENGTH = 150.0      # mm, fan to flywheel (x); MM_PER_UNIT=1000 (environment) keeps the source's own size instead
 ROTS = 12           # extra scan rotations, 6 directions each
 MIN_WALL = 0.6      # mm, thinnest wall after thickening
 KEEP = 0.01         # drop loose pieces smaller than this share of the biggest one
@@ -39,6 +39,7 @@ def world_tris(o):
 TR = {o.name: world_tris(o) for o in objs}
 allv = np.concatenate([t.reshape(-1, 3) for t in TR.values()])
 lo = allv.min(0); k = LENGTH / (allv[:, 0].max() - lo[0])
+if os.environ.get('MM_PER_UNIT'): k = float(os.environ['MM_PER_UNIT'])   # v8: the source is already at print size
 for n in TR: TR[n] = (TR[n] - lo) * k                       # mm, min corner at 0, orientation kept
 log('pieces', len(TR), 'scale', round(float(k), 3))
 
