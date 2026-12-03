@@ -124,6 +124,7 @@ profile.
 | `../v8/gear_drive.py` | strip12: the motor-to-crank gear drive (two pairs on a middle pin, 9:1), placed from the motor, crank pulley and flywheel. Writes `<out>.blend` and `.obj` to import into strip12. Set `MODULE`, teeth, widths and bores to the real gears. `blender -b work/strip12.blend -P scripts/v8/gear_drive.py -- work/gear-drive` |
 | `../v8/place_gears.py` | moves the `Gears` collection (motor, 4 gears, rod, pin) into place (motor set by MOTOR_DIST, MOTOR_ANGLE, MOTOR_TIP_X, PIN_SIDE), cuts the rod to length so the motor drives the crank, checks nothing cuts into the engine, and saves a copy. `blender -b work/strip12.blend -P scripts/v8/place_gears.py -- work/strip13.blend` |
 | `../v8/cut_holes.py` | cuts the `hole1`..`hole8` objects out of `cylinder_head` and saves a copy. The head isn't a closed solid, so each hole is cut from a small patch around it (Exact hole-tolerant, then Float, then Exact), welded back, and checked with rays. `blender -b work/strip13.blend -P scripts/v8/cut_holes.py -- work/strip14.blend` |
+| `../v8/motor_box.py` | strip15: moves the gears and motor, builds the drop-in motor box (collection `Motor box`), adds a floor and 4 screw panels to the block (4 M2 screws from below) and shaves the deck bosses so the box lifts out, then checks it fits, lifts out clear, and that the screw holes line up. `blender -b work/strip14.blend -P scripts/v8/motor_box.py -- work/strip15.blend` |
 
 ## Sources
 

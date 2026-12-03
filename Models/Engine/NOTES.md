@@ -939,3 +939,90 @@ widest round hole that fits in it, found by peeling the channel one voxel at a t
 The pointed roofs make each channel taller than this where it is horizontal. `CH_WALL_ADD` (0.4 mm, each
 side) takes 0.8 mm off every bore. An OpenVDB closing on the finished STLs was tried first and gave wrong
 numbers (v7 intake 3.3 mm): a 2 mm closing can't fill a 5 mm pipe.
+Decision (Marcelo, 2026-12-03): leave the channels as they are for now (no hollowing to a set wall thickness).
+
+### v8: Marcelo's head changes (2026-12-03)
+
+Marcelo updated `cylinder_head` in strip14 (49k -> 50k faces). Nothing else changed. The v8 source was
+remade from strip14 without the `Gears` and `Unused` collections and `Cylinder`; only the head was
+rescanned (1 piece, 0 non-manifold edges), then the engine, plates and both support previews were rebuilt.
+Grey plate: parts 74.3 -> 78.4 g, support (normal) 47.8 -> 47.4 g. The other plates are unchanged.
+
+### strip15: gearbox walls, design drawing (2026-12-03)
+
+Marcelo: walls to hold the gears and the motor. One in front of the gears, part of the block; one behind
+them, removable, carrying the motor holder. Draw it first. In strip14 the gears sit at x 923.1-929.6 mm
+(crank 30T + middle 10T in front, middle 30T + motor 10T behind), the motor body from x 934 to 961, and
+the block's own front plate ends at x 916.8. The inside of the block was measured at both wall places
+(rays left and right from the rod axis, every 0.25 mm up). Drawing: `images/strip15-gearbox-walls.png`.
+- Wall A: x 920-922.5, fills the inside of the block, joined to it; rod hole 3.4, pin hole 2.0 (tight),
+  two posts (3.5 mm, M2 screw holes) reaching back to wall B at y 82.5 and 105, z -48.
+- Wall B: x 930.2-932.7, the block's inside at that place less 0.3 mm all round; rod 3.4, pin 2.0, motor
+  boss 6.6, two M2 screw holes, and a sleeve for the motor (1.2 mm wall) behind it.
+- Assembly from below with the sump off: the block only widens downwards, so B and the motor slide up
+  into place together; two M2 screws into A's posts hold B and set the gear gap (0.6 mm each side).
+Waiting for Marcelo's OK on the drawing before building strip15.
+
+### strip15: motor box instead of a removable wall (2026-12-03)
+
+Marcelo: the motor, its 10T and the middle 30T/10T go in their own box, assembled outside and pushed into
+the block, where the middle 10T meets the crank 30T on the rod. Checked the way in: from below the rod
+and crank gear are in the way; from the top (head off) the block is open 19.7 mm wide (y 83.4-103.1) from
+x 928 to 964, but block ribs at x 918-926 cover the front gear layer from above. So the crank 30T moves
+5 mm back (x 928-931) and the whole box sits in the open zone: front plate x 926-927.5, gear layers
+928-931 and 931.5-934.5, back plate 935-936.5, motor 939-966 in a sleeve, box 18.4 mm wide. It drops in
+from the top onto two ledges on the block walls (x 940-962), which set the gear mesh; the head holds it
+down. Drawing: `images/strip15-motor-box.png`. Waiting for Marcelo's OK.
+
+### strip15: first build, and the deck in the way (2026-12-03)
+
+`scripts/v8/motor_box.py` builds strip15 from strip14: gears moved to x 928-931 / 931.5-934.5, motor tip at
+931, pin 926-937; the box (front plate, bar, back plate with pin and 6.6 mm boss holes, top and bottom
+plates with lips, pads under the head) and two wedge ledges per side joined to the block (x 943-953.5 and
+957.5-964, flat top at z -43.7, 45 degrees underneath). Found and fixed on the way: a block shelf at x
+924-925.9 (front plate moved to 926), and the block only 84.6-102.0 wide near the top, so the box has no
+side walls.
+In place the box touches only the ledges. Lifted out, it hits the top deck: the head-bolt holes along the
+slot have bosses reaching in to y 85.2 and 101.1, and the motor itself is 85.4-101.4. So the motor can't
+pass the deck by 0.3 mm on one side. Picture: `images/strip15-deck-clash.png`. Asked Marcelo.
+Marcelo: shave the bosses. `motor_box.py` now cuts the deck (z -23 to -17) to the box's width + 0.1 mm over
+its length, as a patch welded back like `cut_holes.py`. Then the middle 30T still caught near the top: with
+the pin 1.4 mm to the side it stuck out 1 mm past the box. The motor now sits exactly 20 mm above the rod
+(10 + 10, MODULE 0.5), so the pin is in line and the 30T is no wider than the motor (motor up 0.2 mm, to
+z -32.4). Checks: in place the box touches only the ledges; the box, motor, both middle gears, the motor
+10T and the pin all lift straight out without touching the block. Picture: `images/strip15-motor-box-3d.png`.
+Marcelo: catches back and front, and the box must click onto the block so it doesn't move back and forth.
+- Front: the motor's face already sits against the back plate. Back: a catch on the top and bottom plates
+  just behind the motor body (it ends at x 964.1; the last 2 mm is its rear boss), a ramp the motor rides
+  over going in and a square face that stops it coming back out. First placed at 966.1 behind the boss by
+  mistake: the body was measured and the catch moved to 964.25.
+- Box to block: a key (2 x 0.7 mm) under the sleeve over each of the 4 ledges drops into a notch in the
+  ledge, 0.05 mm gap each side. The ledges now reach in to y 88.5 and 98.3 to make room. Checked: slid
+  0.2 mm either way, the keys hit the ledges; lifted, they come out clear; the head keeps them down.
+Pictures: `images/strip15-motor-box-3d.png`, `images/strip15-motor-catch.png`.
+
+### strip15: screwed down instead (2026-12-03, drawing)
+
+Marcelo: the box won't stay in; screw it. A flat 2 mm floor across the block for the box to sit on
+(instead of the 4 ledges), two block panels near the front leaving room for the front of the box, and two
+box panels screwed to them; screwing from below (sump off) is simpler; 4 screws then. Drawing with sizes:
+`images/strip15-screw-panels.png`. The box can't have anything wider than itself (the top opening is 17.0,
+the box 16.8), so the block panels reach in under box panels inside the box's width.
+- Floor: x 939.5-961.5, wall to wall (26.5), z -45.5 to -43.5; the sleeve sits on it.
+- Block panels: x 935-939.5 and 961.5-966, from the walls to y 88.5 and 98.3 (9.8 gap), z -46.9 to -44.9.
+- Box panels: same x, y 85.0-88.5 and 98.3-101.8, z -44.9 to -43.5.
+- 4 x M2 x 4 mm from below at x 937.25 / 963.75, y 86.75 / 100.05: 2.4 mm holes in the block, 1.6 mm pilot
+  holes in the box (1.4 mm panel + 1 mm sleeve floor). The ledges and keys go. Waiting for Marcelo's check.
+Built (Marcelo: yes). `motor_box.py`: the keys and ledges are gone; the floor (x 939.6-961.4, 0.1 mm short
+of the panels at each end so the box panels don't rub on it going in) and the 4 block panels follow the
+block's inside wall along x, 0.6 mm into it; 2.4 mm holes in the block panels, 1.6 mm pilots in the box
+stopping 0.1 mm under the motor. Checks: in place the box touches only the floor and panels; the box and
+everything in it lifts straight out; straight up each screw line, the first thing hit is the top of its
+pilot hole (z -42.6), so all 4 line up. Picture from below: `images/strip15-screws-from-below.png`.
+Marcelo: the box's front plate should go lower and cover the crank 30T, so that gear can't move forward.
+The front plate now has two legs down to z -58 (the gear goes to -60.4, the rod is at -52.4), either side
+of a 3.5 mm slot open at the bottom, so it slides down over the rod as the box goes in. 0.4 mm between the
+plate and the gear. Checks: the plate touches nothing in the block, the box still lifts straight out, and
+the screw holes still line up.
+Marcelo: not so long, down to the axle at most. The front plate now stops 0.3 mm above the rod (z -50.6),
+one piece 12 mm wide (y 88-100), no slot; it covers the top of the crank 30T. Checks as before all pass.
