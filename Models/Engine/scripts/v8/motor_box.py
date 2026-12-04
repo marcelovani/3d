@@ -109,14 +109,21 @@ def boolean(o, cutter, op):
 iz0, iz1 = MOTOR[2] - CLEAR, MOTOR[3] + CLEAR; oz0, oz1 = iz0 - TOPB, iz1 + TOPB
 # no side walls: the block is too narrow near the top. The motor is held between a top and a bottom plate,
 # with a thin lip along each edge so it can't slide sideways.
-parts = [
+parts = [] if OWN else [                                            # OWN: the front plate is a separate part (turbo.py)
     (FP[0], FP[1], *FP_UP_Y, PIN[1] - 2.5, oz1 - 5.0),                 # front plate: holds the pin
     (FP[0], FP[1], FP_Y[0], FP_Y[1], FP_LOW, PIN[1] - 2.4),            # ... and on down over the crank 30T
-    (FP[0], BP[0] + 0.1, 88.0, 96.0, oz1 - 7.0, oz1 - 5.0),            # bar over the gears to the back plate
+]
+parts += [
+    *([] if OWN else [(FP[0], BP[0] + 0.1, 88.0, 96.0, oz1 - 7.0, oz1 - 5.0)]),   # bar over the gears to the back plate
     (BP[0], BP[1], SIDE[0], SIDE[1], PIN[1] - 2.5, oz1),               # back plate: pin and motor boss
     (BP[1] - 0.1, SL_END, SIDE[0], SIDE[1], oz0, iz0),                 # sleeve bottom
     (BP[1] - 0.1, SL_END, SIDE[0], SIDE[1], iz1, oz1),                 # sleeve top
 ]
+if OWN:   # Marcelo: nothing stopped the motor sliding forward (its face is 4.4 mm behind the back plate): a stop
+    # wall fills the gap, with a hole for the motor's front boss
+    Vm = verts(ob['130 DC motor']); FACE = Vm[np.abs(Vm[:, 1] - MOT[0]) > 4.0][:, 0].min()
+    parts.append((BP[1] - 0.1, FACE - 0.1, SIDE[0], SIDE[1], iz0, iz1))
+    print('BOX motor face at x %.2f: stop wall x %.2f-%.2f' % (FACE, BP[1], FACE - 0.1))
 for z0, z1 in ((iz0 - 0.1, iz0 + 1.5), (iz1 - 1.5, iz1 + 0.1)):        # lips, bottom and top
     parts += [(BP[1] - 0.1, SL_END, SIDE[0], MOTOR[0] - CLEAR, z0, z1), (BP[1] - 0.1, SL_END, MOTOR[1] + CLEAR, SIDE[1], z0, z1)]
 for x0, x1 in (() if OWN else ((945.0, 950.0), (959.0, 964.0))):     # pads the head presses on (OWN: a T-rail
@@ -151,7 +158,7 @@ for zw, s_ in ((iz1, -1), (iz0, 1)):
     t = prism_x('t', [(x0, zw + 0.2 * -s_), (x0, zw + s_ * h), (x1, zw + s_ * h), (SL_END, zw + 0.2 * -s_)], 88.0, 98.8)
     boolean(box, t, 'UNION'); bpy.data.objects.remove(t)
 cut = [cylinder_x('c', FP[0] - 1, BP[1] + 1, PIN, 2.0),               # pin: tight in both plates
-       cylinder_x('c', BP[0] - 1, BP[1] + 1, MOT, 6.6)]               # motor front boss
+       cylinder_x('c', BP[0] - 1, (FACE if OWN else BP[1]) + 1, MOT, 6.6)]   # motor front boss
 cut += [cylinder_z('c', PZ - 1, iz0 - 0.1, xy, PILOT) for xy in SCREWS]  # pilot holes, stopping under the motor
 for c in cut: boolean(box, c, 'DIFFERENCE'); bpy.data.objects.remove(c)
 coll = bpy.data.collections.new('Motor box'); sc.collection.children.link(coll)

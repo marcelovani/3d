@@ -49,14 +49,20 @@ FAN_GEAR_X = (929.0, 934.9)                        # gear 6: 11T, 5.9 long
 FAN_SHAFT_D = 1.5                                  # gear 6's bore
 FP, BP = (927.7, 929.3), (935.0, 937.0)            # motor box front and back plates (x), as motor_box.py OWN_GEARS
 SPACER = (4.0, 2.1)                                # tube on gear 4's pin between the front plate and gear 4 (outside, bore)
+PILLARS = ((87.0, -29.4), (99.8, -29.4))           # (y, z) of the front plate's two screw pillars, clear of every gear
+PILLAR_D = 3.0
 BOX_TOP = MOT_Z + 11.1                             # top of the motor box (-18.3), as motor_box.py
 BOX_END = 966.0                                    # back end of the motor box (x)
 PADS, PAD_Y, PAD_TOP = (), (89.0, 97.0), BOX_TOP + 0.4   # no pads with OWN_GEARS: the T-rail locates the housing
 # Front latch (Marcelo: hook the front first, then screw the back): a T-rail on the box's top at the front, under
-# the fan's tongue (solid there). The housing goes down 8.5 mm behind its place and slides forward onto it; the
+# the front wall. The housing goes down 4.5 mm behind its place and slides forward onto them; the
 # slot is open at the housing's front face and stops 0.6 mm past the rail's end. Then the two back screws.
-RAIL_X, RAIL_STEM_Y, RAIL_CAP_Y = (937.5, 943.0), (FAN_Y + 0.2, FAN_Y + 1.4), (FAN_Y - 0.6, FAN_Y + 2.2)   # under the tongue
-RAIL_STEM_TOP, RAIL_CAP_TOP = BOX_TOP + 0.8, BOX_TOP + 1.6
+# Marcelo: bigger, stronger. Two T-rails under the housing's solid front wall (x 935-939.5), on the box's back
+# plate and the start of its top, one each side of the back plate's raise round gear 4's pin, clear of the lid
+# screws: stem 1.6 wide, cap 3.2 wide, each 1.5 high, 3.5 long.
+RAIL_X = (935.2, 938.7)
+RAILS = (((88.4, 90.0), (87.6, 90.8)), ((96.8, 98.4), (96.0, 99.2)))   # (stem y, cap y) for each rail
+RAIL_STEM_TOP, RAIL_CAP_TOP = BOX_TOP + 1.5, BOX_TOP + 3.0
 FLOOR = -17.83                                     # top of the head floor inside the chamber
 H_X = (935.0, 939.5, 982.0, 985.8)                 # housing: front wall, cavity, back wall (x); end walls 4.5 and 3.8 thick for the lid screws
 FAN_R, FAN_X, BLADES = 5.5, (940.0, 981.5), 12     # fan drum radius, length, blade count
@@ -95,7 +101,7 @@ PIN_D, PIN_HOLE, PIN_L = 1.4, 1.45, 2.0
 # end wall (thickened for them), down through the lid (2.2 clearance) into the bottom half (1.6 pilot).
 LID_SCREWS = (((937.25, 86.3), None, -13.4), ((937.25, 100.4), None, -13.4),     # (x, y), head z (None: the
               ((983.9, 87.6), None, -13.4), ((983.9, 98.0), None, -13.4))          # lid's top), tip z
-WIRE_XY = ((967.8, 99.0), (969.4, 99.0))           # its two wires, out of its back end and down behind the motor box
+WIRE_XY = ()                                       # its wires: no holes (Marcelo drills them)
 # Housing screwed to the motor box from below (Marcelo): the box's top gets a tab out the back, under the
 # housing, and the housing's foot comes down onto it; two M2 screws go up through the tab into the foot.
 TAB_END, TAB_T = 981.0, 1.0                        # the box's top plate goes straight on back to x TAB_END, same thickness
@@ -221,7 +227,16 @@ bpy.context.view_layer.update()
 # ---------- 2. motor box: the bar over the gears would hit the fan idler; the front plate carries its pin instead ----------
 box = ob['motor_box']
 cut = cuboid('c', FP[1] + 0.01, BP[0] - 0.01, 86.0, 98.0, BOX_TOP - 7.2, BOX_TOP - 4.8, tmp); boolean(box, cut, 'DIFFERENCE'); drop([cut])
-add = cuboid('c', FP[0], FP[1], 87.4, 99.4, BOX_TOP - 5.2, A_Z + 2.2, tmp); boolean(box, add, 'UNION'); drop([add])   # front plate up past gear 4's pin
+# Marcelo: the front plate is its own part, as wide as the box, screwed on after the gears go on their pins: two
+# M2 screws through it into two pillars that come forward from the back plate where no gear passes.
+gp = cuboid('gear_plate', FP[0], FP[1], 85.6, 101.2, ROD_Z + 1.8, A_Z + 2.2, turbo)
+for yz in ((Y0, PIN_Z), (Y0, A_Z)):                                       # the two pins
+    h = cyl_x('c', FP[0] - 1, FP[1] + 1, yz, 2.0, tmp); boolean(gp, h, 'DIFFERENCE'); drop([h])
+for yz in PILLARS:
+    pl_ = cyl_x('c', FP[1] + 0.05, BP[0] + 0.5, yz, PILLAR_D, tmp); boolean(box, pl_, 'UNION'); drop([pl_])
+    h = cyl_x('c', FP[1], BP[0] - 0.5, yz, 1.6, tmp); boolean(box, h, 'DIFFERENCE'); drop([h])        # pilot
+    h = cyl_x('c', FP[0] - 1, FP[1] + 1, yz, 2.2, tmp); boolean(gp, h, 'DIFFERENCE'); drop([h])       # clearance
+colour(gp, (0.75, 0.6, 0.85, 1), 'gear_plate')
 # Marcelo: gear 4 must be held by the box at both ends of its pin. The back plate's top (BOX_TOP) is only 0.1 mm
 # over the pin, so it goes up round it too; the housing has a notch for it, open at its front face for the slide.
 add = cuboid('c', BP[0], BP[1], Y0 - BP_BOSS, Y0 + BP_BOSS, BOX_TOP - 0.1, A_Z + 2.0, tmp); boolean(box, add, 'UNION'); drop([add])
@@ -229,8 +244,9 @@ hole = cyl_x('c', FP[0] - 1, BP[1] + 1, (Y0, A_Z), 2.0, tmp); boolean(box, hole,
 tab = cuboid('c', BOX_END - 1.0, TAB_END, *TAB_Y, BOX_TOP - TAB_T, BOX_TOP, tmp); boolean(box, tab, 'UNION'); drop([tab])
 for xy in SCREWS + WIRE_XY:
     h = cyl_z('c', BOX_TOP - TAB_T - 1, BOX_TOP + 0.5, xy, 2.2 if xy in SCREWS else 1.2, tmp); boolean(box, h, 'DIFFERENCE'); drop([h])
-for y_, z_ in ((RAIL_STEM_Y, (BOX_TOP - 0.05, RAIL_STEM_TOP + 0.05)), (RAIL_CAP_Y, (RAIL_STEM_TOP, RAIL_CAP_TOP))):
-    r_ = cuboid('c', *RAIL_X, *y_, *z_, tmp); boolean(box, r_, 'UNION'); drop([r_])   # the front T-rail
+for stem_y, cap_y in RAILS:                                              # the front T-rails
+    for y_, z_ in ((stem_y, (BOX_TOP - 0.05, RAIL_STEM_TOP + 0.05)), (cap_y, (RAIL_STEM_TOP, RAIL_CAP_TOP))):
+        r_ = cuboid('c', *RAIL_X, *y_, *z_, tmp); boolean(box, r_, 'UNION'); drop([r_])
 
 
 # ---------- 3. head floor: out, for the fan idler and the housing (the head is not a closed solid: cut a patch, as motor_box.py) ----------
@@ -316,9 +332,10 @@ boolean(housing, cav, 'DIFFERENCE'); drop(list(cav.objects)); bpy.data.collectio
 for xy in SCREWS:                                                        # a post for each screw, then its pilot
     p_ = cyl_z('c', DUCT_FLOOR - 0.5, POST_TOP, xy, POST_D, tmp); boolean(housing, p_, 'UNION'); drop([p_])
     h = cyl_z('c', BOX_TOP - 1, POST_TOP - 0.6, xy, 1.6, tmp); boolean(housing, h, 'DIFFERENCE'); drop([h])
-for y_, z_ in ((RAIL_STEM_Y, (BOX_TOP - 1, RAIL_STEM_TOP + 0.1)), (RAIL_CAP_Y, (RAIL_STEM_TOP - 0.1, RAIL_CAP_TOP + 0.1))):
-    sl = cuboid('c', H_X[0] - 0.1, RAIL_X[1] + 0.6, y_[0] - 0.2, y_[1] + 0.2, *z_, tmp)   # T-slot for the rail
-    boolean(housing, sl, 'DIFFERENCE'); drop([sl])
+for stem_y, cap_y in RAILS:                                              # T-slots, open at the front face
+    for y_, z_ in ((stem_y, (BOX_TOP - 1, RAIL_STEM_TOP + 0.1)), (cap_y, (RAIL_STEM_TOP - 0.1, RAIL_CAP_TOP + 0.1))):
+        sl = cuboid('c', H_X[0] - 0.1, RAIL_X[1] + 0.6, y_[0] - 0.2, y_[1] + 0.2, *z_, tmp)
+        boolean(housing, sl, 'DIFFERENCE'); drop([sl])
 nt = cuboid('c', H_X[0] - 0.1, BP[1] + 0.3, Y0 - BP_BOSS - 0.2, Y0 + BP_BOSS + 0.2, BOX_TOP - 1, A_Z + 2.2, tmp)   # back plate's raise
 boolean(housing, nt, 'DIFFERENCE'); drop([nt])
 for x0, x1 in PADS:
@@ -401,7 +418,7 @@ new_parts = list(turbo.objects)
 fixed = [o for o in sc.objects if o.type == 'MESH' and o not in new_parts and o.name not in ('Cube', 'Cylinder.001')
          and o.visible_get()]
 allowed = {frozenset(p) for p in (
-    ('gear_4_fan_idler_32T', 'fan_idler_pin_2_mm'), ('gear_4_spacer', 'fan_idler_pin_2_mm'), ('gear_4_spacer', 'gear_4_fan_idler_32T'), ('fan_idler_pin_2_mm', 'motor_box'), ('fan_housing', 'motor_box'), ('fan_housing', 'fan_housing_lid'), ('fan_shaft_1.5_mm', 'fan_housing_lid'),
+    ('gear_4_fan_idler_32T', 'fan_idler_pin_2_mm'), ('gear_4_spacer', 'fan_idler_pin_2_mm'), ('gear_4_spacer', 'gear_4_fan_idler_32T'), ('fan_idler_pin_2_mm', 'motor_box'), ('fan_idler_pin_2_mm', 'gear_plate'), ('middle_pin_2_mm', 'gear_plate'), ('gear_plate', 'motor_box'), ('fan_housing', 'motor_box'), ('fan_housing', 'fan_housing_lid'), ('fan_shaft_1.5_mm', 'fan_housing_lid'),
     ('feed_tube', 'fan_housing_lid'), ('e-cig_coil', 'fan_housing'),
     ('gear_6_fan_11T', 'fan_shaft_1.5_mm'), ('cross_flow_fan', 'fan_shaft_1.5_mm'), ('fan_shaft_1.5_mm', 'fan_housing'),
     ('gear_2_38T_8T', 'middle_pin_2_mm'), ('gear_1_crank_38T', 'crank_rod_2_mm'), ('gear_3_motor_8T', '130 DC motor'),
@@ -415,7 +432,7 @@ for a in new_parts:
         if T[a.name].overlap(T[b.name]): print('TURBO clash: %s cuts into %s' % (a.name, b.name))
 head = [ob[n] for n in ('cylinder_head', 'rocker_cover', 'oil_cap')]
 lift = next((dz for dz in np.arange(0.5, 40, 0.5) if any(tree(o, (0, 0, dz)).overlap(T[h.name]) for o in
-             (box, ob['gear_4_fan_idler_32T']) for h in (ob['block'],))), None)
+             (box, ob['gear_4_fan_idler_32T'], ob['gear_plate']) for h in (ob['block'],))), None)
 print('TURBO box + fan idler lifting straight up: %s' % ('free' if lift is None else 'hits the block %.1f mm up' % lift))
 print('TURBO centres z: crank %.2f, middle %.2f, motor %.2f, fan idler %.2f, fan %.2f' % (ROD_Z, PIN_Z, MOT_Z, A_Z, FAN_Z))
 print('TURBO motor:crank = %.1f:1, fan turns at %.2f x motor' % ((38 / 8) ** 2, 8 / 11))

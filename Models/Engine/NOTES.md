@@ -1287,3 +1287,34 @@ Old file: work/strip17-before-lid-screws.blend.
 Marcelo: the thin strip along the exhaust side of the bottom half (under the lid's edge, over the coil) is not
 needed; left open, the lid covers it. Cut x 939.5-982, y 97.5 on, z -10.8 up to the split; the two pins that
 went into it are gone too, so the lid is held by its four end-wall screws. No clashes.
+
+### strip17: bigger front rails (2026-12-04)
+
+Marcelo: keep the slide-on latch (a screw inside had nothing to bite: the box top is 1 mm with the motor
+under it, the back plate 2 mm), but bigger and stronger. The single rail under the tongue could not grow
+(the tongue leaves ~1.6 mm of height), so now two T-rails stand under the housing's solid front wall, on the
+back plate and the start of the box top (x 935.2-938.7), one each side of the back plate's raise round gear 4's
+pin: stem 1.6 wide, cap 3.2 wide (0.8 mm hooks), each 1.5 high (was 0.4 mm hooks, 0.8 high). The housing goes
+down 4.5 mm behind its place and slides forward onto them. Slots clear the front lid-screw pilots. No clashes;
+slide path clear. Picture: [images/strip17-rails.png](images/strip17-rails.png). Old: work/strip17-small-rail.blend.
+
+The two tiny holes under the housing and in the box's back plate (x 967.8 and 969.4, y 99): the coil's wires.
+
+### strip17: motor stop, no wire holes (2026-12-04)
+
+- Marcelo: what stops the motor sliding forward? Nothing did: only its shaft goes through the back plate, and
+  its face was 4.4 mm behind it (x 941.43). With OWN_GEARS motor_box.py now fills that with a stop wall
+  (x 937-941.33, the full sleeve) with a 6.6 hole for the motor's front boss. Backwards the catches at the back
+  still hold it. Picture: [images/strip17-motor-stop.png](images/strip17-motor-stop.png).
+- Marcelo: no coil wire holes, he'll drill them. No clashes. Old file: work/strip17-before-stop.blend.
+
+### strip17: front plate as its own part (2026-12-04)
+
+Marcelo: the wall holding the gears should be as wide as the motor box and screwed to it, so the box is built
+with all its gears outside the engine, dropped into the block, then the air tunnel goes on. (It was already part
+of the motor box, not the block, but one piece with it.) Now `gear_plate` (made by turbo.py; motor_box.py with
+OWN_GEARS leaves the front plate and the bar out): x 927.7-929.3, y 85.6-101.2, z -50.6 to -17.2, holes for the
+middle pin and gear 4's pin, and two 2.2 holes for M2 screws into two pillars (3 across, 1.6 pilot) that come
+forward from the back plate at y 87 and 99.8, z -29.4, where no gear passes. Box with plate and gears lifts out
+of the block clear; no clashes. Picture: [images/strip17-gear-plate.png](images/strip17-gear-plate.png).
+Old file: work/strip17-before-gear-plate.blend.
