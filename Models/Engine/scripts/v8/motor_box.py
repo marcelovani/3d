@@ -5,7 +5,7 @@
 # The crank 30T moves 5 mm back (x 928-931): block ribs at x 918-926 cover the old front gear layer from above.
 # All sizes in mm, x along the crank (front = pulley = smaller x). Gears are still MODULE 0.5 placeholders.
 # Usage: blender -b work/strip14.blend -P scripts/v8/motor_box.py -- work/strip15.blend
-import sys, math, bpy, bmesh, numpy as np
+import sys, os, math, bpy, bmesh, numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
@@ -16,16 +16,26 @@ ROD = (93.4, -52.4)                              # (y, z) of the crank rod
 # the middle pin and the motor straight above the rod, 10 mm apart (MODULE 0.5, 10T + 30T): in a line, the
 # middle 30T is no wider than the motor, so the whole box lifts out through the deck
 PIN, MOT = (ROD[0], ROD[1] + 10.0), (ROD[0], ROD[1] + 20.0)
+# OWN_GEARS=1 (Marcelo 2026-12-03, strip16): his own nylon gears. Motor 8T -> gear 2's 38T, its 8T -> gear 1's 38T
+# on the rod: 11.5 + 11.5, so the motor goes 3 mm higher, straight above. His motor is 15 wide (was 16), so the
+# box narrows to clear the head's rim, which its top now reaches.
+OWN = os.environ.get('OWN_GEARS') == '1'
+if OWN: PIN, MOT = (ROD[0], ROD[1] + 11.5), (ROD[0], ROD[1] + 23.0)
 L1, L2 = (928.0, 931.0), (931.5, 934.5)          # gear layers: crank 30T + middle 10T, middle 30T + motor 10T
 FP = (926.0, 927.6)                              # box front plate (x); a block shelf ends at x 925.9
+if OWN: FP = (927.7, 929.3)                      # Marcelo: closer to the gears (0.1 mm off gear 2's 8T and gear 1)
 FP_Y = (88.0, 100.0)                             # the front plate goes down over the crank 30T so it can't move
+FP_UP_Y = (88.0, 96.0)                           # ... and is narrower above
+if OWN: FP_Y = FP_UP_Y = (87.4, 99.4)            # Marcelo: one plain rectangle, no L
 FP_LOW = ROD[1] + 1.5 + 0.3                      # forward, stopping just above the rod (Marcelo: up to the axle max)
 BP = (935.0, 937.0)                              # box back plate (x)
 SL_END = 966.0                                   # back end of the sleeve (motor body ends at 964, its rear boss at 966)
 CATCH = (964.25, 964.75, 0.5)                    # catch at the back: square face at x, flat to x, height (mm)
 MOTOR = (MOT[0] - 8.0, MOT[0] + 8.0, MOT[1] - 10.0, MOT[1] + 10.0)   # motor body y0 y1 z0 z1 (16 x 20)
+if OWN: MOTOR = (MOT[0] - 7.5, MOT[0] + 7.5, MOT[1] - 10.0, MOT[1] + 10.0)   # measured: 15 x 20
 CLEAR, TOPB = 0.1, 1.0                         # motor clearance, sleeve top and bottom plates
 SIDE = (85.0, 101.8)                             # box width (y): near the top the block is only 84.6-102.0 wide
+if OWN: SIDE = (85.6, 101.2)                     # the head's rim (y 85.3 and 101.45) is beside the box's top now
 FLOOR_X = (939.6, 961.4)                         # floor on the block, wall to wall, 2 mm thick, the sleeve sits on it
 PANEL_X = ((935.0, 939.5), (961.5, 966.0))       # screw panels, front and back: block below, box above
 PANEL_IN = (88.5, 98.3)                          # the block panels reach in from the walls to here (y)
@@ -33,6 +43,7 @@ THICK = 2.0                                      # floor and block panel thickne
 SCREWS = [(x, y) for x in (937.25, 963.75) for y in (86.75, 100.05)]   # M2, put in from below
 HOLE, PILOT = 2.4, 1.6                           # through the block panel / into the box panel
 PAD_TOP = -20.9                                  # pads on top, just under the head (head bottom -20.6)
+if OWN: PAD_TOP = MOT[1] + 10.0 + 0.1 + 1.0 + 0.4  # the box's top is above the head's bottom now: 0.5 mm pads into the fan housing
 DECK = (-23.0, -17.0)                            # the block's top deck (z), where the head-bolt bosses reach in
 PASS = 0.1                                       # room left around the box when it goes through the deck (y)
 
@@ -53,6 +64,8 @@ def move(name, x0, yz, x1=None):
 # 1. gears and motor to their new places
 move('gear_crank_30T', L1[0], ROD); move('gear_middle_10T', L1[0], PIN)
 move('gear_middle_30T', L2[0], PIN); move('gear_motor_10T', L2[0], MOT)
+if OWN:                                                              # 15 wide, as measured
+    ob['130 DC motor'].scale.y *= 15.0 / 16.0; bpy.context.view_layer.update()
 move('130 DC motor', L1[1], MOT)                                     # shaft tip at the back of layer 1
 move('middle_pin_2_mm', FP[0], PIN, BP[1])
 
@@ -97,7 +110,7 @@ iz0, iz1 = MOTOR[2] - CLEAR, MOTOR[3] + CLEAR; oz0, oz1 = iz0 - TOPB, iz1 + TOPB
 # no side walls: the block is too narrow near the top. The motor is held between a top and a bottom plate,
 # with a thin lip along each edge so it can't slide sideways.
 parts = [
-    (FP[0], FP[1], 88.0, 96.0, PIN[1] - 2.5, oz1 - 5.0),               # front plate: holds the pin
+    (FP[0], FP[1], *FP_UP_Y, PIN[1] - 2.5, oz1 - 5.0),                 # front plate: holds the pin
     (FP[0], FP[1], FP_Y[0], FP_Y[1], FP_LOW, PIN[1] - 2.4),            # ... and on down over the crank 30T
     (FP[0], BP[0] + 0.1, 88.0, 96.0, oz1 - 7.0, oz1 - 5.0),            # bar over the gears to the back plate
     (BP[0], BP[1], SIDE[0], SIDE[1], PIN[1] - 2.5, oz1),               # back plate: pin and motor boss
@@ -106,8 +119,8 @@ parts = [
 ]
 for z0, z1 in ((iz0 - 0.1, iz0 + 1.5), (iz1 - 1.5, iz1 + 0.1)):        # lips, bottom and top
     parts += [(BP[1] - 0.1, SL_END, SIDE[0], MOTOR[0] - CLEAR, z0, z1), (BP[1] - 0.1, SL_END, MOTOR[1] + CLEAR, SIDE[1], z0, z1)]
-for x0, x1 in ((945.0, 950.0), (959.0, 964.0)):                       # pads the head presses on
-    parts.append((x0, x1, 89.0, 97.0, oz1 - 0.1, PAD_TOP))
+for x0, x1 in (() if OWN else ((945.0, 950.0), (959.0, 964.0))):     # pads the head presses on (OWN: a T-rail
+    parts.append((x0, x1, 89.0, 97.0, oz1 - 0.1, PAD_TOP))             # made by turbo.py locates the housing instead)
 # box screw panels, front and back, inside the box's width (anything wider can't pass the top opening),
 # down to the bottom of the back plate; they rest on the block panels
 PZ = PIN[1] - 2.5                                                      # bottom of the back plate and the panels

@@ -1098,3 +1098,192 @@ intake -> exhaust. Rebuilt as a proper cross-flow fan housing (turbo.py, SCROLL/
 If the smoke comes out of the intake, the motor is turning the wrong way: swap its two wires.
 Checks: no clashes. Pictures: `images/strip16-airflow.png` (cut across, with the air path),
 `images/strip16-turbo-3d.png`. Previous file kept as `work/strip16-before-scroll.blend`.
+
+### strip16: Marcelo's measurements (2026-12-03)
+
+From [images/measure-guide.png](images/measure-guide.png).
+
+- Motor: body 25 long, 15 wide, 20 high. Shaft 2 mm, sticks out 9. Front boss 6 across, 2 high. Rear boss 9.8 across, 2 high, terminals flush. No mounting holes, so the box has to clamp it.
+- Gears, 6 of them, numbered from the bottom of his pile:
+
+  | Gear | Teeth | Outside | Thick | Bore | Hub |
+  | ---- | ----- | ------- | ----- | ---- | --- |
+  | 1 | 38 | 19.8 | 1.56 | 1.8 | 4.7 |
+  | 2 | 38 + 8T joined on | 19.8 | 1.52 | 2.0 | 4.9 (the 8T) |
+  | 3 | 8, on the motor | 5.0 | 5.0 | 2.0 | none |
+  | 4 | 32 | 16.8 | 1.52 | 1.8 | 4.6 |
+  | 5 | 34 | 17.8 | 1.5 | 1.7 | 4.8 |
+  | 6 | 11 | 6.7 | 5.9 | 1.5 | none |
+
+  Teeth counted from his photos, one per gear. Every outside fits module 0.5: (teeth + 2) x 0.5. Gear 6's
+  thickness and bore were swapped in his list (confirmed).
+
+- Shafts and pins: none yet, to buy. Bores are 1.7-2.0, so 2 mm rod for everything (the crank rod drops from 3 to 2).
+- E-cig coil: 4.5 across, 15 long (the placeholder was 3.5 x 6). Runs on its own battery.
+- Printer: Ender 3 Pro, 0.4 mm nozzle, 0.2 mm layers, PLA.
+- Not needed yet: wick, leads, screw lengths.
+
+### strip16: do Marcelo's gears fit? (2026-12-03)
+
+All six are module 0.5, so they mesh with each other. But the room is too small for the big ones:
+[images/strip16-gear-room.png](images/strip16-gear-room.png) is the engine cut across at x 929.5, 933 and 936
+(the gear planes). Inside the motor box the gears get 16.8 mm (y 85-101.8); the upper block walls are about
+18.5 mm apart, 22 mm at the bosses near z -40. Gears 1 and 2 (38T, 19.8), 5 (34T, 17.8) and 4 (32T, 16.8)
+don't fit. Gear 3 (motor 8T) and gear 6 (11T) do. The current design's biggest gear is 30T (16 mm).
+
+Drawing for Marcelo: [images/strip16-gear-fit.png](images/strip16-gear-fit.png), the block cut at x 933 with his
+gears (left) and the current design (right). His crank pair needs gear 2 beside the line, where it cuts the
+block's bosses; his fan idlers cut the block and head walls.
+
+### strip16: housing screwed to the motor box (2026-12-03)
+
+Marcelo: screw the air tunnel to the motor box from below. The box's top plate gets a tab out the back
+(x 964-980, y 86-100.4, z -23.3 to -21.3) and the housing's foot comes down onto it over the same area, so the
+back 14 mm of the housing is now supported too. Two M2 x 6 screws at x 975, y 89 and 97.8: 2.2 holes in the
+tab, 1.6 pilots 4 mm up into the housing. The rear foot is narrower than the box because the block's deck lips
+sit at y 85.6 and 100.8 (the first try cut into them). Coil wire holes moved to y 99.3 and go on through the
+foot and tab. No clashes; box + idler A still lift out. Old file kept as work/strip16-before-screws.blend.
+
+### strip16: taller tank, up into the oil neck (2026-12-03)
+
+Marcelo: the tank taller, a few mm short of the oil cap's neck, under the oil hole. The rocker cover's roof is
+only z ~7 over the housing (top 2.4), so the tank body stays z 2.4-6.2 but now has a closed top (0.8 mm) and a
+round chimney (8.4 across, 1 mm walls, centre x 956.2 y 89) rising into the neck to z 9.6, just under the cap's
+plug (z 10.1). Fill it through the oil cap. A square chimney cut into the neck: the neck is round inside, about
+9.8 across. No clashes. Picture: [images/strip16-tank.png](images/strip16-tank.png).
+
+### strip16: Marcelo's real gears, fan 7 mm lower (2026-12-03)
+
+Marcelo: lower the fan so his gears drive it, and buy 30T+10T gears for the crank. All module 0.5, y 93.4:
+- crank: motor 8T (his gear 3) -> bought 30T+10T on the middle pin (z -41.9, was -42.4) -> its 10T -> his gear 4,
+  32T, on the crank rod. 9.5 + 10.5 = 20 mm, straight down. 12:1. Crank rod now 2 mm (gear 4's bore 1.8).
+- fan: motor 8T -> a second bought 30T+10T as idler (z -22.9, pin in the motor box front plate) -> his gear 6,
+  11T, on a 1.5 mm fan shaft (its bore). Fan at z -12.65 (was -5.4), 0.73 x motor speed.
+- One idler means the fan turns with the motor, so the motor and crank now turn anticlockwise from the pulley.
+- Fan lower lines it up with the ports (intake z -13, exhaust z -15). Housing top drops to z -4.85, so the tank
+  body is now z -4.85 to 6.2. Housing floor at the sides z -17.2; under the fan a trough (y 87.4-99.4) down to
+  -19.6 for the tongue. Outlet opening up to z -11.5.
+- Screw tab moved down to z -26.3..-24.3 (a web at x 965-968 joins it to the box top) so the pilots get 4 mm
+  under the trough. The block's deck has fillets in its back corners (x 982.6 on, z -19.6): the foot stops at
+  982.4 below them, and a floor piece closes the trough's end above them.
+- His gears 1, 2 (38T) and 5 (34T) are not used. The bought gear's sizes are assumed (30T 1.5 thick, 10T 3.85
+  long, 2 mm bore): measure when it comes.
+- Coil left out: the measured one (4.5 x 15) has no room beside the fan. To decide.
+- No clashes. Drawing: [images/strip16-real-gears.png](images/strip16-real-gears.png). Old file kept as
+  work/strip16-before-real-gears.blend.
+
+### strip16: only Marcelo's own gears, motor 3 mm up (2026-12-04)
+
+Marcelo: no buying gears yet; use his own. The 30T+10T layout above is dropped (kept as
+work/strip16-bought-gears.blend). Now, all module 0.5, y 93.4, two layers (back x 933-934.5, front 929.4-931):
+- crank: motor gear 3 (8T, z -29.4) -> gear 2's 38T (z -40.9), gear 2's 8T -> gear 1 (38T) on the crank rod.
+  11.5 + 11.5 apart, so the motor moved up 3 mm: `OWN_GEARS=1` in motor_box.py (motor 15 wide as measured, box
+  y 85.6-101.2 to clear the head's rim, which its top -18.3 now reaches; pads 0.5 mm into the housing).
+  22.6:1. Gear 2 clears the block's side lumps by 0.1 mm (his gear is 19.8, so 0.2).
+- fan: gear 3 -> gear 4 (32T, z -19.4, pin in the box's raised front plate) -> gear 6 (11T) on the 1.5 mm fan
+  shaft at z -8.65. Gear 4 is wider than the chamber where the head sits on the block: the head's rim and wall
+  foot are notched each side at x 932.4-934.9, and the port-1 plates are cut round it.
+- Gear 5 unused. No trough now (fan higher); housing top back to z -0.85 with the step at -4; tank z -0.85-6.2.
+- Screw tab at z -24.3..-22.3, pilots 4 mm into the housing floor.
+- Build: `OWN_GEARS=1 blender -b work/strip14.blend -P scripts/v8/motor_box.py -- work/strip15-own.blend`, then
+  rename exhaust_manifold to exhaust_manifold.001, put motor_box in 'Gears' and unhide everything (Marcelo's
+  hand edits in strip15), then turbo.py on strip15-own. No clashes.
+- Picture: [images/strip16-own-gears-3d.png](images/strip16-own-gears-3d.png).
+
+### strip16: straight top plate, coil in (2026-12-04)
+
+- Marcelo: the step down behind the box (the screw tab and its web) was in the way of the motor sliding in
+  from the back. The box's top plate now just carries on straight back to x 981, same 1 mm thickness, at
+  z -19.3..-18.3, above the motor's path. Two M2 x 4 screws at x 973 go up through it into 4 mm posts on the
+  housing floor (pilots to z -15.4, under the fan). Their heads sit in the motor's path, so the motor goes in
+  before the housing is screwed on.
+- Coil (measured 4.5 x 15), Marcelo: standing up, top in the tank. No room beside the fan, so the fan is 7.5 mm
+  shorter (x 938-975.5) and the coil stands behind its end at x 979.5, y 97 (off the shaft), z -12 to 3: the top
+  3 mm through the tank's floor, the rest in the housing, where the air the fan pushes round its end carries
+  the vapour back in. Wires down through the floor and the plate at y 95.6 and 98.4. The tank now runs back to
+  x 983 over it, notched for two more rocker-cover ribs at x 974.5.
+- No clashes. Old file kept as work/strip16-before-straight-tab.blend. Picture updated:
+  [images/strip16-own-gears-3d.png](images/strip16-own-gears-3d.png).
+
+### strip16: front latch, square front plate (2026-12-04)
+
+- Marcelo: one screw line at the back is not enough; hook the front first, then screw the back. A T-rail on the
+  box's top at the front (x 937.5-943, stem y 93.4-95, cap y 92.4-96, 0.8 + 0.8 high), under the fan's tongue,
+  where the housing is solid. The housing's T-slot (0.2 mm clearance) is open at its front face and stops 0.6
+  past the rail. Assembly: housing down 8.5 mm behind its place (clear of the rail), slide it forward onto the
+  rail (gear 6 slides into mesh with gear 4 sideways), then the two M2 screws at the back. Slide path checked
+  every 0.5 mm, 0-9.5: no clashes. The box's two pads are gone (OWN_GEARS): the rail locates the housing.
+- Marcelo: the front plate's L (wider below, over the old crank 30T) is now one rectangle, y 87.4-99.4, all
+  the way up past gear 4's pin. It is part of the motor box, not the block.
+- Picture now has a 4th view with the air tunnel hidden, to show the coil:
+  [images/strip16-own-gears-3d.png](images/strip16-own-gears-3d.png). Old file: work/strip16-before-rail.blend.
+
+### strip16: coil beside the fan (2026-12-04)
+
+Marcelo didn't like the coil standing behind the fan. Now the fan moves 3 mm towards the intake side
+(FAN_DY; gear 6 sits round gear 4 at 10.75, fan centre y 90.4 z -9.08) and goes back to full length
+(x 938-983.5). The coil lies along x on the exhaust side, x 951.5-966.5, y 99.7, z -13, in the air the fan
+blows out to the exhaust ports (10.1 mm from the fan's axis, 2.35 from the drum's edge). A 2 mm wick at x 959
+runs from the tank's floor down onto it; its wires go down behind the motor box at x 967.8/969.4. The tongue,
+its feet and the front T-rail move with the fan. The intake-side gap between the drum and the wall is now
+about 1.2 mm; air still comes in under the drum. No clashes; slide-on path still clear.
+Old file: work/strip16-coil-behind.blend. Picture: [images/strip16-own-gears-3d.png](images/strip16-own-gears-3d.png).
+
+Saved as work/strip17.blend for Marcelo to open (same as the last strip16 build); turbo.py now writes strip17.
+
+### strip17: feed tube instead of a wick (2026-12-04)
+
+Marcelo: a loose cotton wick will not stay straight; use a thin hose. `feed_tube`: 2 mm outside, 1 mm bore
+(silicone or PTFE), from 1 mm inside the tank floor down onto the coil. Liquid runs down by gravity into the
+coil's own cotton. No clashes. The wick version is kept as work/strip17-wick.blend.
+
+### strip17: hose socket, coil cradles, lid (2026-12-04)
+
+- Marcelo: the hose needs something in the tank to connect to. A boss on the tank floor (4 across, 3 high) with
+  a 1.9 hole through it and the floor: the 2 mm hose pushes up into it, tight, its top flush with the boss.
+- The coil was floating: two U-cradles on the housing floor at x 954 and 964 (stopping 1.2 past the coil's
+  middle on the wall side, clear of the head's exhaust wall) hold it.
+- Marcelo: a lid so the fan can go in. The housing is split at the fan's axis (z -9.08) into `fan_housing` and
+  `fan_housing_lid`. The fan shaft drops into the half-holes in the end walls and is trapped when the lid goes
+  on. The halves only meet at the two end walls and a strip along the exhaust side, so the lid presses on with
+  six 1.4 mm pins into 1.45 holes there. The tank sits on the lid and the rocker cover holds it all down.
+- No clashes. Picture, with the lid and tank lifted: [images/strip17-lid.png](images/strip17-lid.png).
+  Old file: work/strip17-before-lid.blend.
+
+### strip17: tank in the lid, gear 4 held (2026-12-04)
+
+- Marcelo: the tank is part of the lid now, an open box (no top, no chimney) for cotton. The hose connector is
+  under it: the lid's tube hole is tight (1.9) for its top 3 mm, then a 1 mm hole through the tank floor.
+- Marcelo: gear 4 had nothing holding it. True: the front plate's extension up to gear 4's pin was never added
+  (a comment had swallowed the boolean line since the own-gears change), so the pin only touched the back
+  plate's top edge (0.1 mm). Fixed: the front plate goes up to z -17.2, and the back plate rises round the pin to
+  -17.4 (y 91.2-95.6); the housing has a matching notch, open at its front face so it still slides onto the rail.
+  Slide path rechecked, no clashes.
+- Picture: [images/strip17-lid.png](images/strip17-lid.png) (4th view: the box and its gears alone).
+  Old file: work/strip17-sep-tank.blend.
+
+### strip17: lid screwed down (2026-12-04)
+
+Marcelo: the fan spins fast and pushes on the gears; two screws at the front and two at the back of the lid.
+Four M2 x 12 screws go down through the lid's end walls (2.2 clearance) into the bottom half (1.6 pilots, to
+z -13.4): front at x 937.25, y 86.3 / 100.4; back at x 983.9, y 87.6 / 98.0 (clear of the head-bolt bosses).
+The end walls were too thin (2.5 and 1.8), so the cavity now runs x 939.5-982 (walls 4.5 and 3.8) and the fan
+is x 940-981.5 (4 mm shorter); the tank ends at x 981. First try put the front screws in blocks beside the
+gears: too thin round the holes, dropped. The end-wall pins went (the screws are there); the two along the
+exhaust side stay. No clashes; slide path clear. Picture: [images/strip17-lid.png](images/strip17-lid.png).
+Old file: work/strip17-before-lid-screws.blend.
+
+### strip17: front plate closer, gear 4 spacer, no screw objects (2026-12-04)
+
+- Marcelo: too much room between the gears and the front plate. With OWN_GEARS the front plate is now x
+  927.7-929.3 (was 926-927.6), 0.1 mm off gear 2's 8T and gear 1, so they can't slide forward. Gear 4 sits in the
+  back layer (x 933-934.5), so a printed spacer tube (4 outside, 2.1 bore, `gear_4_spacer`) fills the 3.7 mm
+  from the plate to it ("extra bore").
+- Marcelo: no screws modelled on this enclosure (they aren't anywhere else); only their holes stay.
+- No clashes; slide path clear. Old file: work/strip17-before-front-plate.blend.
+
+### strip17: exhaust-side strip gone (2026-12-04)
+
+Marcelo: the thin strip along the exhaust side of the bottom half (under the lid's edge, over the coil) is not
+needed; left open, the lid covers it. Cut x 939.5-982, y 97.5 on, z -10.8 up to the split; the two pins that
+went into it are gone too, so the lid is held by its four end-wall screws. No clashes.
