@@ -1350,3 +1350,21 @@ No clashes, lift test free. Backup: work/strip17-gear6-11T.blend. Pictures redra
 
 Slide check after the change: gear 6's teeth sat on gear 4's (tooth phase only; turned 9-18 deg they clear).
 gear() takes a `turn`; gear 6 is built turned 13.5 deg. Slide path clear at every 0.5 mm.
+
+## strip18: pin pots, spacer joined, print colours (2026-12-04)
+
+Marcelo re-saved strip17 with the parts grouped by plate: 'Gear box' (motor_box, gear_plate, gear_4_spacer) with
+'Not printed GB' inside it, and 'Air tunnel' (fan_housing, fan_housing_lid, cross_flow_fan) with 'Not printed
+Air'. [scripts/v8/strip18.py](scripts/v8/strip18.py) runs on that file:
+
+- The gear plate's two pin holes no longer go through. Each pin sits in a pot: a 4 mm cup standing 2.0 out of
+  the plate's front face, closed by 0.6 at the front, a 2.0 hole 3.0 deep open on the gear side only.
+  4.2 mm of room in front of it at the tightest point (block wall below gear 4's pin).
+- gear_4_spacer is joined into gear_plate (one part); its 2.1 bore carries on from the pot.
+- The two pins now start at the pot floors (x 926.31) and still end in the back plate (x 937).
+- Colours: motor_box, fan_housing, fan_housing_lid, gear_plate black; cross_flow_fan red.
+- No clashes; the gear plate lifts straight up out of the block.
+
+`blender -b work/strip17.blend -P scripts/v8/strip18.py -- work/strip18.blend`
+
+![](images/strip18-gear-plate-pots.png)
