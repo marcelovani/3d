@@ -1450,3 +1450,15 @@ Marcelo: the slopes under the floor are a lot of material. Option C: `shape.FLOO
 bridge wall to wall (no slope under it) except two 1.2 mm bands at its front and back edges (x 939.6-940.8 and
 960.2-961.4), where the slope stays as a thin rib from each wall. Grey plate 82.0 -> 77.1 g of parts. All 24
 STLs pass. Picture from below: [images/v9-block-floor-ribs.png](images/v9-block-floor-ribs.png).
+
+### First test print: motor box and gear plate (2026-12-04)
+
+`plates.py` takes `PLATE_ONLY` and `PLATE_TAG` for a plate of chosen parts, `structure.py` `PLATE_TAG` to slice
+only it (scripts/README.md). plate-gearbox: both on their long edge, 4.7 g + 1.8 g support, 39 min, 2.24 m.
+Uploaded to the printer as `v9-gearbox-test.gcode`. Before it, the filament was changed to black through
+Moonraker: 200 C, +5, -250 mm out; then +200 mm in (last 20 slowly).
+Marcelo: would turning them over save support? No: plates.py's ranking (now printed for a PLATE_ONLY plate)
+has lying on the other side equal (motor box 0.7 cm3), on end 2.7, upside down 10.4. Supports from the bed
+only (`SUPPORT_WHERE=buildplate`) save 0.5 g: 1.3 g support, 36 min. That one went to the printer as
+`v9-gearbox-test.gcode` (Marcelo: yes, it's a fit test). Before it he used Mainsail's Extrude button, which
+pushed too much too fast; after an emergency stop Klipper needs `FIRMWARE_RESTART` (`/printer/firmware_restart`).

@@ -100,6 +100,15 @@ object property `assembled_at`.
    inside the intake's channels), so they fail only if they get worse. Not Blender's STL importer: it drops the zero-area
    triangles the scans have, which looks like holes.
 
+## A test plate of chosen parts
+
+To print a few parts on their own (2026-12-04: the motor box and gear plate, to try the gears), from a finished run:
+```bash
+PLATE_ONLY=motor_box,gear_plate PLATE_TAG=gearbox /Applications/Blender.app/Contents/MacOS/Blender -b output/v9/main/engine.blend -P scripts/plates.py
+PLATE_TAG=gearbox SUPPORT=normal /Applications/Blender.app/Contents/MacOS/Blender -b -P scripts/structure.py -- output/v9
+```
+Writes `plates/plate-gearbox.stl`, `.blend`, `-structure-normal.blend` and `-normal.gcode`; the colour plates are untouched.
+
 ## Print structure preview (`structure.py`)
 
 To see how much filament goes into supports, and to make design decisions that use less.

@@ -134,6 +134,7 @@ def lines_mesh(name, s, colour):
 
 bpy.context.preferences.filepaths.save_version = 0
 plates = sorted(f for f in os.listdir(PLATES) if re.fullmatch(r'plate-[a-z0-9-]+\.blend', f) and '-structure' not in f)
+if os.environ.get('PLATE_TAG'): plates = ['plate-%s.blend' % os.environ['PLATE_TAG']]   # just that plate (plates.py PLATE_ONLY)
 report = ['support %s, where %s, layer %.2f mm' % (SUPPORT, WHERE, LAYER)]
 for f in plates:
     tag = f[len('plate-'):-len('.blend')]

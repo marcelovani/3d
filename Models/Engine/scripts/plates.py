@@ -13,6 +13,9 @@
 # Writes <scan dir>/plates/plate-<colour>[-n].stl (centred, stlout.py) and plate-<colour>[-n].blend (that
 # plate's parts on its bed, mm), and prints each part's choice.
 # Usage: blender -b <scan dir>/main/engine.blend -P plates.py
+# A test plate of chosen parts only (Marcelo 2026-12-04: the motor box and gear plate, to try the gears):
+#   PLATE_ONLY=motor_box,gear_plate PLATE_TAG=gearbox blender -b <scan dir>/main/engine.blend -P plates.py
+#   writes plate-gearbox.stl and .blend; the colour plates are left as they are.
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, numpy as np, colours, stlout, blendio
@@ -118,7 +121,9 @@ def pack(items):
 
 bpy.context.preferences.filepaths.save_version = 0
 rng = np.random.default_rng(1)
-parts = [o for o in bpy.data.objects if o.type == 'MESH']
+ONLY = [n for n in os.environ.get('PLATE_ONLY', '').split(',') if n]
+parts = [o for o in bpy.data.objects if o.type == 'MESH' and (not ONLY or o.name in ONLY)]
+if ONLY and sorted(o.name for o in parts) != sorted(ONLY): raise SystemExit('PLATE_ONLY: no part named %s' % sorted(set(ONLY) - {o.name for o in parts}))
 dims = {}
 for o in parts:
     o.data = o.data.copy()                      # never touch the assembled mesh
@@ -130,6 +135,9 @@ for o in parts:
     if o.name in PRINT_DOWN:                    # fixed by shape.py: its channels were shaped for this way up
         d, vol, height = min(res, key=lambda r: (Vector(PRINT_DOWN[o.name]).normalized() - r[0]).length)
     worst = max(r[1] for r in res)
+    if ONLY:                                    # test plate: show every way it could print, best first
+        for r in sorted(res, key=lambda r: r[1]):
+            print('PLATE   %-18s down %-22s support %5.1f cm3, height %5.1f mm' % (o.name, tuple(round(x, 2) for x in r[0]), r[1], r[2]), flush=True)
     dims[o.name] = place_down(o, d)
     print('PLATE %-18s down %-15s support %5.1f cm3 (worst way %5.1f), height %5.1f mm, footprint %.0f x %.0f mm'
           % (o.name, tuple(round(x, 2) for x in d), vol, worst, dims[o.name][2], dims[o.name][0], dims[o.name][1]), flush=True)
@@ -137,8 +145,9 @@ for o in parts:
 scene = bpy.context.scene
 for coll in list(bpy.data.collections): bpy.data.collections.remove(coll)
 tags = []
-for c in colours.RGBA:
-    names = [o.name for o in parts if colours.colour_of(o.name) == c]
+groups = [(os.environ.get('PLATE_TAG', 'test'), ONLY)] if ONLY else \
+    [(c, [o.name for o in parts if colours.colour_of(o.name) == c]) for c in colours.RGBA]
+for c, names in groups:
     if not names: continue
     for n_, plate in enumerate(pack([(n, dims[n][0], dims[n][1]) for n in names]), 1):
         tag = c if n_ == 1 else '%s-%d' % (c, n_)
