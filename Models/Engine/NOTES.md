@@ -1368,3 +1368,16 @@ Air'. [scripts/v8/strip18.py](scripts/v8/strip18.py) runs on that file:
 `blender -b work/strip17.blend -P scripts/v8/strip18.py -- work/strip18.blend`
 
 ![](images/strip18-gear-plate-pots.png)
+
+## strip18 STLs (2026-12-04)
+
+[scripts/v8/export_strip.py](scripts/v8/export_strip.py) writes every printed part of work/strip18.blend (all
+meshes outside the 'Not printed' collections) as its own centred STL, in a folder per colour:
+`output/strip18/black/` (motor_box, gear_plate, fan_housing, fan_housing_lid, rocker_cover, intake_manifold,
+exhaust_manifold), `red/` (cross_flow_fan, sump, fan, air_filter, oil_cap), `grey/` (block, cylinder_head,
+flywheel, crank_pulley, alternator_pulley). Engine parts keep the v6-v8 plate colours.
+
+The five new parts are closed (0 open edges). The engine's own parts still have the downloaded model's open
+edges (block 566k, intake 331k); the slicer repairs them on import, as for v8.
+
+`blender -b work/strip18.blend -P scripts/v8/export_strip.py -- output/strip18`
