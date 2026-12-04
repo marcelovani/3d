@@ -1318,3 +1318,35 @@ middle pin and gear 4's pin, and two 2.2 holes for M2 screws into two pillars (3
 forward from the back plate at y 87 and 99.8, z -29.4, where no gear passes. Box with plate and gears lifts out
 of the block clear; no clashes. Picture: [images/strip17-gear-plate.png](images/strip17-gear-plate.png).
 Old file: work/strip17-before-gear-plate.blend.
+
+## Gear centre distances (2026-12-04)
+
+![](images/strip17-gear-centres.png)
+
+Measured from strip17, front plate hidden, to check against the real gears. A gear 3 → gear 2 11.50,
+B gear 2 → gear 1 11.50, C gear 3 → gear 4 10.00, D gear 4 → gear 6 10.50 (3.00 sideways, 10.06 up; was 10.75 with 11T),
+E gear 3 → gear 1 23.00. All match (teeth + teeth) / 4 for module 0.5.
+
+Marcelo measured A at 10.5 mm while E matched 23; that can't both be true (A + B at most 22), so he is
+measuring again. Guide: [images/strip17-measure-gears.png](images/strip17-measure-gears.png) — outside
+diameters first, then pin edge to pin edge minus half of each pin. Teeth counted from his photos by a radial
+scan of the outline: gears 1, 2, 4, 5 = 38, 38, 32, 34 (as counted by eye); gears 3 and 6 too small and
+blurry for the scan, 8 and 11 by eye.
+
+## Gear 6 is 10T (2026-12-04)
+
+Calipers, outside diameter (expected (teeth + 2) × 0.5): gear 1 19.83 (20), gear 2 19.82 (20) and its small
+gear 4.95 (5), gear 3 4.94 (5), gear 4 16.81 (17), gear 5 17.82 (18), gear 6 5.9 (6.0 for 10T, 6.5 for 11T).
+All read about 1% under, so all are module 0.5. Gear 6 is 10T: counted by Marcelo, by Codex and on the photo.
+Pin to pin: A, B 13.5, C 12, D 12.5, E 25 — A 10.5 earlier was a misreading. D fits 11T, but by hand
+0.25 mm is within the play; the diameter decides.
+
+turbo.py: `G6 = 10`. Gear 6 sits round gear 4 at 10.5 (was 10.75): fan z -9.34 (was -9.08), 0.26 lower;
+fan 0.80 x motor (was 0.73). The screw posts under the fan reached into the blades, so POST_TOP now follows
+the fan (FAN_Z - FAN_R - 0.5 = -15.34). Use M2 x 3 screws there: an M2 x 4 would poke 0.2 out of the post top.
+No clashes, lift test free. Backup: work/strip17-gear6-11T.blend. Pictures redrawn:
+[images/strip17-gear-centres.png](images/strip17-gear-centres.png),
+[images/strip17-measure-gears.png](images/strip17-measure-gears.png).
+
+Slide check after the change: gear 6's teeth sat on gear 4's (tooth phase only; turned 9-18 deg they clear).
+gear() takes a `turn`; gear 6 is built turned 13.5 deg. Slide path clear at every 0.5 mm.

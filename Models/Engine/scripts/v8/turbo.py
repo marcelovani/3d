@@ -7,8 +7,8 @@
 #   crank: motor 8T (his gear 3, z -29.4) -> gear 2's 38T (z -40.9, middle pin in the motor box), gear 2's 8T ->
 #          gear 1, 38T, on the crank rod (z -52.4): (38/8)^2 = 22.6:1. 11.5 + 11.5 apart, so the motor is 3 mm
 #          higher than strip15's (motor_box.py with OWN_GEARS=1 makes work/strip15-own.blend). Rod 2 mm.
-#   fan:   motor 8T -> gear 4, 32T (z -19.4, pin in the motor box) -> gear 6, 11T, on the fan shaft (z -8.65,
-#          1.5 mm, its bore): the fan turns at 8/11 of the motor speed.
+#   fan:   motor 8T -> gear 4, 32T (z -19.4, pin in the motor box) -> gear 6, 10T, on the fan shaft (z -9.34,
+#          1.5 mm, its bore): the fan turns at 8/10 of the motor speed.
 # Gear 5 is not used. Gear 4 needs a notch in the head's rim at the front, and the port-1 plates are cut round it.
 # With one idler the fan turns the same way as the motor, so the motor and the crank turn anticlockwise seen
 # from the pulley (Marcelo: any direction). No coil for now: the measured one (4.5 x 15) does not fit beside
@@ -40,12 +40,13 @@ MOT_Z, ROD_Z = -29.4, -52.4                        # motor shaft and crank rod c
 PIN_Z = MOT_Z - MODULE * (8 + 38) / 2              # gear 2: 11.5 below the motor
 A_Z = MOT_Z + MODULE * (8 + 32) / 2                # gear 4, fan idler: 10 above the motor
 FAN_DY = -3.0                                      # Marcelo: the fan 3 mm towards the intake side, the coil beside it
-FAN_Y = Y0 + FAN_DY                                # gear 6 sits round gear 4, 10.75 away
-FAN_Z = A_Z + math.sqrt((MODULE * (32 + 11) / 2) ** 2 - FAN_DY ** 2)
+FAN_Y = Y0 + FAN_DY                                # gear 6 sits round gear 4, 10.5 away
+G6 = 10                                            # gear 6 teeth: Marcelo counted 10, 5.9 across (2026-12-04)
+FAN_Z = A_Z + math.sqrt((MODULE * (32 + G6) / 2) ** 2 - FAN_DY ** 2)
 BACK_X, FRONT_X = (933.0, 934.52), (929.4, 930.96)   # the two gear layers (x): his big gears are ~1.5 thick
 G2_SMALL_X = (929.4, 933.05)                       # gear 2's 8T, joined to its 38T
 MOTOR_X = (930.0, 935.0)                           # gear 3: 8T, 5 long, on the motor shaft
-FAN_GEAR_X = (929.0, 934.9)                        # gear 6: 11T, 5.9 long
+FAN_GEAR_X = (929.0, 934.9)                        # gear 6: 10T, 5.9 long
 FAN_SHAFT_D = 1.5                                  # gear 6's bore
 FP, BP = (927.7, 929.3), (935.0, 937.0)            # motor box front and back plates (x), as motor_box.py OWN_GEARS
 SPACER = (4.0, 2.1)                                # tube on gear 4's pin between the front plate and gear 4 (outside, bore)
@@ -107,8 +108,8 @@ WIRE_XY = ()                                       # its wires: no holes (Marcel
 TAB_END, TAB_T = 981.0, 1.0                        # the box's top plate goes straight on back to x TAB_END, same thickness
                                                    # (Marcelo: no step down behind the box, the motor slides in there)
 TAB_Y = (86.0, 100.4)                              # narrower than the box: the block's deck lips are at y 85.6 and 100.8
-SCREWS = ((973.0, 89.0), (973.0, 97.8))            # M2 x 4: 2.2 clearance in the tab, 1.6 pilot up into a post in the housing
-POST_D, POST_TOP = 4.0, -14.8                      # posts on the housing's floor, under the fan
+SCREWS = ((973.0, 89.0), (973.0, 97.8))            # M2 x 3 (x 4 would poke 0.2 out of the post): 2.2 clearance in the tab, 1.6 pilot up into a post in the housing
+POST_D, POST_TOP = 4.0, FAN_Z - FAN_R - 0.5        # posts on the housing floor, under the fan, 0.36 below the blade tips
 TANK = (946.0, 981.0, 85.0, 101.0, None, 6.2)       # glycerine tank, part of the lid, open on top (Marcelo: cotton in it) (x0 x1 y0 y1 z0 z1), closed top 0.8 thick;
 
 
@@ -148,11 +149,11 @@ def ring(bm, outline, hole_r, x0, x1, yz):
         bm.faces.new((o0[k], h0[k], h0[j], o0[j])); bm.faces.new((o1[k], o1[j], h1[j], h1[k]))
 
 
-def gear_outline(teeth):
+def gear_outline(teeth, turn=0.0):
     r = MODULE * teeth / 2; ra = r + MODULE; rf = r - 1.25 * MODULE; out = []
     for i in range(teeth):
         for f, rr in ((0.1, rf), (0.22, ra), (0.38, ra), (0.5, rf)):
-            t = 2 * math.pi * (i + f) / teeth; out.append((rr * math.cos(t), rr * math.sin(t)))
+            t = 2 * math.pi * (i + f) / teeth + math.radians(turn); out.append((rr * math.cos(t), rr * math.sin(t)))
     return out
 
 
@@ -205,10 +206,10 @@ for n in ('gear_motor_10T', 'gear_middle_30T', 'gear_middle_10T', 'gear_crank_30
     if n in ob: bpy.data.objects.remove(ob[n])
 
 
-def gear(name, parts_, bore, z, c, y=Y0):
-    """parts_: (teeth, x0, x1) pieces on one hub, centred on (y, z)."""
+def gear(name, parts_, bore, z, c, y=Y0, turn=0.0):
+    """parts_: (teeth, x0, x1) pieces on one hub, centred on (y, z). turn: degrees, so the teeth interleave."""
     bm = bmesh.new()
-    for teeth, x0, x1 in parts_: ring(bm, gear_outline(teeth), bore / 2, x0, x1, (y, z))
+    for teeth, x0, x1 in parts_: ring(bm, gear_outline(teeth, turn), bore / 2, x0, x1, (y, z))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); o = new(name, bm, turbo); colour(o, c, name); return o
 
 
@@ -216,7 +217,7 @@ gear('gear_3_motor_8T', [(8, *MOTOR_X)], 2.0, MOT_Z, GREEN)
 gear('gear_2_38T_8T', [(38, *BACK_X), (8, *G2_SMALL_X)], 2.0, PIN_Z, LIGHT)
 gear('gear_1_crank_38T', [(38, *FRONT_X)], 1.8, ROD_Z, LIGHT)
 gear('gear_4_fan_idler_32T', [(32, *BACK_X)], 1.8, A_Z, LIGHT)
-gear('gear_6_fan_11T', [(11, *FAN_GEAR_X)], FAN_SHAFT_D, FAN_Z, GREEN, FAN_Y)
+gear('gear_6_fan_%dT' % G6, [(G6, *FAN_GEAR_X)], FAN_SHAFT_D, FAN_Z, GREEN, FAN_Y, 13.5)   # 10T: teeth clear gear 4's at 9-18 deg
 colour(cyl_x('fan_idler_pin_2_mm', FP[0], BP[1], (Y0, A_Z), 2.0, turbo), STEEL, 'pin')
 sp = cyl_x('gear_4_spacer', FP[1] + 0.05, BACK_X[0] - 0.05, (Y0, A_Z), SPACER[0], turbo)   # Marcelo: fill the gap
 b_ = cyl_x('c', FP[1], BACK_X[0], (Y0, A_Z), SPACER[1], tmp); boolean(sp, b_, 'DIFFERENCE'); drop([b_]); colour(sp, LIGHT, 'spacer')
@@ -420,11 +421,11 @@ fixed = [o for o in sc.objects if o.type == 'MESH' and o not in new_parts and o.
 allowed = {frozenset(p) for p in (
     ('gear_4_fan_idler_32T', 'fan_idler_pin_2_mm'), ('gear_4_spacer', 'fan_idler_pin_2_mm'), ('gear_4_spacer', 'gear_4_fan_idler_32T'), ('fan_idler_pin_2_mm', 'motor_box'), ('fan_idler_pin_2_mm', 'gear_plate'), ('middle_pin_2_mm', 'gear_plate'), ('gear_plate', 'motor_box'), ('fan_housing', 'motor_box'), ('fan_housing', 'fan_housing_lid'), ('fan_shaft_1.5_mm', 'fan_housing_lid'),
     ('feed_tube', 'fan_housing_lid'), ('e-cig_coil', 'fan_housing'),
-    ('gear_6_fan_11T', 'fan_shaft_1.5_mm'), ('cross_flow_fan', 'fan_shaft_1.5_mm'), ('fan_shaft_1.5_mm', 'fan_housing'),
+    ('gear_6_fan_%dT' % G6, 'fan_shaft_1.5_mm'), ('cross_flow_fan', 'fan_shaft_1.5_mm'), ('fan_shaft_1.5_mm', 'fan_housing'),
     ('gear_2_38T_8T', 'middle_pin_2_mm'), ('gear_1_crank_38T', 'crank_rod_2_mm'), ('gear_3_motor_8T', '130 DC motor'),
     ('feed_tube', 'e-cig_coil'), ('feed_tube', 'fan_housing'),
     ('gear_3_motor_8T', 'gear_2_38T_8T'), ('gear_2_38T_8T', 'gear_1_crank_38T'),      # meshing teeth
-    ('gear_3_motor_8T', 'gear_4_fan_idler_32T'), ('gear_4_fan_idler_32T', 'gear_6_fan_11T'))}
+    ('gear_3_motor_8T', 'gear_4_fan_idler_32T'), ('gear_4_fan_idler_32T', 'gear_6_fan_%dT' % G6))}
 T = {o.name: tree(o) for o in new_parts + fixed}
 for a in new_parts:
     for b in new_parts + fixed:
@@ -435,7 +436,7 @@ lift = next((dz for dz in np.arange(0.5, 40, 0.5) if any(tree(o, (0, 0, dz)).ove
              (box, ob['gear_4_fan_idler_32T'], ob['gear_plate']) for h in (ob['block'],))), None)
 print('TURBO box + fan idler lifting straight up: %s' % ('free' if lift is None else 'hits the block %.1f mm up' % lift))
 print('TURBO centres z: crank %.2f, middle %.2f, motor %.2f, fan idler %.2f, fan %.2f' % (ROD_Z, PIN_Z, MOT_Z, A_Z, FAN_Z))
-print('TURBO motor:crank = %.1f:1, fan turns at %.2f x motor' % ((38 / 8) ** 2, 8 / 11))
+print('TURBO motor:crank = %.1f:1, fan turns at %.2f x motor' % ((38 / 8) ** 2, 8 / G6))
 bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=OUT, copy=True)
 print('TURBO saved', OUT)
