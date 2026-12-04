@@ -30,6 +30,10 @@ KEEP_BOXES = [
     (961.3, 966.2, 70.0, 88.7, -45.6, -43.2),      # back panels, either side
     (961.3, 966.2, 98.1, 117.0, -45.6, -43.2),
 ]
+# The floor (KEEP_BOXES[0]) prints as a bridge wall to wall: the no-ceilings rule leaves no slope under it,
+# except in these bands (engine mm, x), one at each end, where the slope under it stays as a thin rib from each
+# wall (Marcelo 2026-12-04, option C: the full slopes were about 4.5 g). The panels keep their small slopes.
+FLOOR_RIBS = ((939.6, 940.8), (960.2, 961.4))
 WORLD_TO_SCAN = None  # set by scan.py: engine mm -> scan mm, for KEEP_BOXES
 WARN_LOOSE = 0.5  # cm3, a loose piece this big or bigger is dropped with a WARNING (smaller ones quietly)
 
@@ -184,10 +188,21 @@ def block(M, org, G, TR, surface):
     # no ceilings inside (printed upright, a ceiling needs supports): going up, the hollow may only stay
     # or widen. Built from the top down: each slice's hollow is cut back to the one above it, plus one
     # voxel every second slice (about 27 degrees from vertical, inside Cura's 35 degree support angle).
+    bridge = np.zeros_like(H)                              # the designed floor: no slope under it (bar the ribs)
+    if WORLD_TO_SCAN is not None:
+        x0, x1, y0, y1, z0, z1 = KEEP_BOXES[0]
+        a = WORLD_TO_SCAN((x0, y0, z0)); b = WORLD_TO_SCAN((x1, y1, z1))
+        bx = (X >= a[0]) & (X <= b[0])
+        for r0, r1 in FLOOR_RIBS:
+            ra, rb = WORLD_TO_SCAN((r0, 0, 0))[0], WORLD_TO_SCAN((r1, 0, 0))[0]
+            bx &= ~((X >= ra) & (X <= rb))
+        bridge = bx[:, None, None] & ((Y >= a[1]) & (Y <= b[1]))[None, :, None] \
+            & ((Z[k0:k2] >= a[2]) & (Z[k0:k2] <= b[2]))[None, None, :] & F
     up = np.ones(shape[:2], bool)                          # open above the top
     for k in range(H.shape[2] - 1, -1, -1):
         H[:, :, k] &= dil2(up[:, :, None], 1)[:, :, 0] if k % 2 else up
-        up = H[:, :, k] | ~F[:, :, k]                      # empty in the result: hollowed, or never solid
+        up = H[:, :, k] | ~F[:, :, k] | bridge[:, :, k]     # empty in the result: hollowed, never solid, or bridged
+    del bridge
     if DEBUG is not None: DEBUG['H'] = H.copy()
     F &= ~H
     log('crankcase hollowed: removed %.1f cm3, block %.1f -> %.1f cm3' % (

@@ -1443,3 +1443,10 @@ Scanned parts keep small thin spots from the scan (pinch points, mostly inside t
 the head's inside rim); Marcelo: hold them to their v9 level (`scripts/checkstl_baseline.json`) and fail only
 if they get worse. Plates: black 35.5 g + 15.8 support, 4.9 h; red 20.4 + 14.2, 2.7 h; grey 82.0 + 47.7,
 10.7 h. 17 tests pass.
+
+### v9: motor box floor as a bridge on two ribs (2026-12-04)
+
+Marcelo: the slopes under the floor are a lot of material. Option C: `shape.FLOOR_RIBS` — the floor prints as a
+bridge wall to wall (no slope under it) except two 1.2 mm bands at its front and back edges (x 939.6-940.8 and
+960.2-961.4), where the slope stays as a thin rib from each wall. Grey plate 82.0 -> 77.1 g of parts. All 24
+STLs pass. Picture from below: [images/v9-block-floor-ribs.png](images/v9-block-floor-ribs.png).
