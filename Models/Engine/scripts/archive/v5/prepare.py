@@ -31,6 +31,7 @@ DELETE = ['washer', 'rear_oil_seal']   # paper-thin; nothing sits on them, so no
 
 bpy.ops.wm.open_mainfile(filepath=SRC)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))   # colours.py
 from parts import *             # join, split, snap, bridge, rehome_loose, attach_all, pin_from_bolt, K, O ...
 bake()
 
@@ -71,7 +72,7 @@ join(['block', 'water_pump'], 'block')                                          
 # The alternator's shaft was deleted in the hand simplification, leaving nothing for the pulley to sit on.
 # Marcelo (2026-11-21): bring back only the pin, merged with the alternator + block; the pulley goes onto it.
 # recover.py copied it from the original (source/engine.usdz, same coordinates):
-#   blender -b -P scripts/v5/recover.py -- source/engine.usdz source/engine-simplified.blend \
+#   blender -b -P scripts/archive/v5/recover.py -- source/engine.usdz source/engine-simplified.blend \
 #       source/alternator-shaft.blend alternator_shaft "cyl:mesh120/pulley:15:35:shaft"
 with bpy.data.libraries.load(os.path.join(os.path.dirname(SRC), 'alternator-shaft.blend')) as (src_, dst_):
     dst_.objects = ['alternator_shaft']

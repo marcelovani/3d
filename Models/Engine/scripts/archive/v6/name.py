@@ -1,9 +1,9 @@
 # v6: give the pieces of Marcelo's strip10 their part names and print colours (colours.py), and save as a
 # new file. Numbers are the ones in images/v6-source-pieces.png. Collections are left as they are.
-# Usage: blender -b work/strip10.blend -P scripts/v6/name.py -- work/strip11.blend
+# Usage: blender -b work/strip10.blend -P scripts/archive/v6/name.py -- work/strip11.blend
 import sys, os
 OUT = sys.argv[sys.argv.index('--') + 1]
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'v5'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 import bpy, colours
 
 NAME = {

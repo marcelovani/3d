@@ -1,7 +1,12 @@
-# Engine scripts (v5 onwards)
+# Engine scripts
 
-How the printable engine is made from a source `.blend`, what every script does, and how to run it.
-The history of decisions, and why, is in [`../../NOTES.md`](../../NOTES.md) (one section per version and step).
+How the printable engine is made, what every script does, and how to run it. Everything in this folder works
+with the current model (strip18 and later). Scripts that only run on older files are in `archive/` (see the
+end). The history of decisions, and why, is in [`../NOTES.md`](../NOTES.md) (one section per version and step).
+
+**STLs come only from `run.sh`.** The engine's own parts in any `.blend` are open surfaces; only `scan.py`
+turns them into printable solids. `run.sh` ends with `checkstl.py`, which stops with a loud message if any STL
+has a hole. Tests: `/Applications/Blender.app/Contents/MacOS/Blender -b -P tests/test_pipeline.py`.
 
 All scripts run in Blender 5.3 headless (`/Applications/Blender.app/Contents/MacOS/Blender -b ...`), from
 `Models/Engine`. Sizes are in mm. Output folders are git-ignored; they are rebuilt from the source.
@@ -9,14 +14,12 @@ All scripts run in Blender 5.3 headless (`/Applications/Blender.app/Contents/Mac
 ## Quick start
 
 ```bash
-# the current version (v8): strip14, 10 cm, at the source's own size
-MM_PER_UNIT=1000 SRC=source/engine-simplified-v8.blend NO_FIT=1 scripts/v5/run.sh output/v8
-
-# v7: Marcelo's strip11, stretched to 150 mm, metal pins instead of printed pins
-SRC=source/engine-simplified-v7.blend NO_FIT=1 scripts/v5/run.sh output/v7
-
-# the same, plus the print structure preview (supports drawn in Blender, grams per plate)
-SRC=source/engine-simplified-v7.blend NO_FIT=1 scripts/v5/run.sh output/v7 include_structure=true support=normal
+# the current version (v9): strip20. First get the strip file ready (engine parts to a source; unchanged
+# parts reuse v8's scans; the designed parts written as they are), then scan, plate and check
+PREV_SRC=source/engine-simplified-v8.blend PREV_OUT=output/v8 \
+  /Applications/Blender.app/Contents/MacOS/Blender -b work/strip20.blend -P scripts/strip_to_run.py -- \
+  source/engine-simplified-v9.blend output/v9
+MM_PER_UNIT=1000 SRC=source/engine-simplified-v9.blend NO_FIT=1 scripts/run.sh output/v9 include_structure=true support=normal
 ```
 
 `run.sh` skips parts whose `parts/<part>.stl` already exists. To rescan a part, delete its `.stl` and
@@ -66,7 +69,9 @@ object property `assembled_at`.
    - the pulley pin axes are kept solid;
    - every loose piece the hollowing cuts off is dropped. One of 0.5 cm³ or more prints a `WARNING` with
      its size and place: the source probably needs fixing there;
-   - the alternator is filled solid inside its can, and sealed holes are filled.
+   - the alternator is filled solid inside its can, and sealed holes are filled;
+   - `KEEP_BOXES` (engine mm): designed parts inside the crankcase that are never hollowed and never dropped as
+     loose: the motor box's floor and its 4 screw panels. Add a box for anything designed inside the block.
 
    And both manifolds (air in through the intake, smoke out through the exhaust), so their pipes are open:
    - the pipe insides are found by flooding in from outside through the part's own surface. The scan
@@ -88,6 +93,12 @@ object property `assembled_at`.
    Parts in `shape.PRINT_DOWN` (the manifolds) always print the way their channels were shaped for.
 8. **`structure.py`** (only with `include_structure=true`): slices each plate with Cura's own engine and draws
    what it prints besides the parts. See below.
+9. **`checkstl.py`**: reads every STL byte for byte and counts hole edges (an edge of one triangle only), and for
+   each part the area of walls thinner than 0.3 mm (a ray straight in from each triangle meeting a face turned
+   back towards it). A hole, or thin wall over the limit: a loud `CHECKSTL !!!!!!!!` line and exit 1. The limit is 0.5 mm² for
+   designed parts; for scanned parts it is their v9 level (`checkstl_baseline.json`: scan pinch points, mostly
+   inside the intake's channels), so they fail only if they get worse. Not Blender's STL importer: it drops the zero-area
+   triangles the scans have, which looks like holes.
 
 ## Print structure preview (`structure.py`)
 
@@ -113,21 +124,32 @@ profile.
 
 | Script | What it does |
 | --- | --- |
-| `prepare.py` | v5 only: merges, splits and renames the pieces of the simplified source into parts (`source/engine-parts.blend`) |
-| `parts.py` | helpers for `prepare.py` and later versions: join, split, snap, bridge, rehome loose bits, attach recovered pieces, bolt to pin |
-| `recover.py` | recovers pieces deleted in the hand simplification from the original `source/engine.usdz` |
+| `strip_to_run.py` | gets a strip file ready for `run.sh`: the engine's own parts (`colours.ENGINE`) to a source `.blend`; with `PREV_SRC`/`PREV_OUT`, parts whose mesh is unchanged reuse that scan; every other closed part outside the `Not printed` collections (motor box, gear plate, fan housing and lid, cross-flow fan) written to `<out>/parts` as it is, in the scan's frame (mm, the source's min corner at 0), never scanned. See Quick start |
+| `strip18.py` | strip18: run on Marcelo's re-saved strip17 (parts grouped by plate). Closes the gear plate's pin holes into pots (2 mm out of the front face, open on the gear side only), joins gear_4_spacer into the gear plate, starts the pins at the pot floors, and sets print colours (motor_box, fan housing and lid, gear plate black; fan red). Prints clashes and lifts the gear plate. `blender -b work/strip17.blend -P scripts/strip18.py -- work/strip18.blend`. The next change is `strip19.py`, on strip18 |
+| `strip19.py` | strip19, on strip18: removes a 0.02 mm strip left along the fan housing's exhaust side (the strip cut now follows the fan's height). `blender -b work/strip18.blend -P scripts/strip19.py -- work/strip19.blend` |
+| `strip20.py` | strip20, on strip19: thin walls in the designed parts. Motor box: side walls beside the motor (0.2 mm, can't be thicker) removed, gear 4's pin hole stops at the pin, pilot holes 0.6 under the floor's top. Fan housing: rail slots end 0.2 past the rails (0.6 wall to the fan), port-plate fins gone, coil cradle lips 0.8 mm. Gear 6 turned 13.5 deg. Checks thin walls, clashes. `blender -b work/strip19.blend -P scripts/strip20.py -- work/strip20.blend`. The next change is `strip21.py`, on strip20 |
+| `checkstl.py` | every STL of a run closed? (run by `run.sh`; also `blender -b -P scripts/checkstl.py -- <out>`) |
 | `contacts.py` | lists which parts touch which, and which have a gap |
-| `colours.py` | the print colour of each part, applied as materials and collections. Edit `COLOUR` to change one |
-| `stlout.py` | writes an STL centred on its own middle |
+| `colours.py` | the print colour of each part, applied as materials and collections. Edit `COLOUR` to change one. `ENGINE` is the scanned parts; the designed ones are added after it |
+| `stlout.py` | writes an STL centred on its own middle. The only script that writes STLs (a test checks it) |
 | `blendio.py` | loads a part back to its place in the engine (`load_part`), and sets the view a `.blend` opens with (`frame_view`) |
-| `../v6/name.py` | v6: names Marcelo's strip10 pieces and colours them, saving strip11 |
-| `../v8/gear_drive.py` | strip12: the motor-to-crank gear drive (two pairs on a middle pin, 9:1), placed from the motor, crank pulley and flywheel. Writes `<out>.blend` and `.obj` to import into strip12. Set `MODULE`, teeth, widths and bores to the real gears. `blender -b work/strip12.blend -P scripts/v8/gear_drive.py -- work/gear-drive` |
-| `../v8/place_gears.py` | moves the `Gears` collection (motor, 4 gears, rod, pin) into place (motor set by MOTOR_DIST, MOTOR_ANGLE, MOTOR_TIP_X, PIN_SIDE), cuts the rod to length so the motor drives the crank, checks nothing cuts into the engine, and saves a copy. `blender -b work/strip12.blend -P scripts/v8/place_gears.py -- work/strip13.blend` |
-| `../v8/cut_holes.py` | cuts the `hole1`..`hole8` objects out of `cylinder_head` and saves a copy. The head isn't a closed solid, so each hole is cut from a small patch around it (Exact hole-tolerant, then Float, then Exact), welded back, and checked with rays. `blender -b work/strip13.blend -P scripts/v8/cut_holes.py -- work/strip14.blend` |
-| `../v8/motor_box.py` | strip15: moves the gears and motor, builds the drop-in motor box (collection `Motor box`), adds a floor and 4 screw panels to the block (4 M2 screws from below) and shaves the deck bosses so the box lifts out, then checks it fits, lifts out clear, and that the screw holes line up. `blender -b work/strip14.blend -P scripts/v8/motor_box.py -- work/strip15.blend` With `OWN_GEARS=1` the motor goes 3 mm higher for Marcelo's own 38T+8T and 38T, 15 wide as measured. |
-| `../v8/turbo.py` | strip16: the smoke fan. A cross-flow fan in a housing inside the head, driven by Marcelo's own gears (collection `Turbo`): motor 8T -> 32T idler -> 10T on the fan, and motor 8T -> 38T+8T -> 38T on the crank (22.6:1). A glycerine tank under the oil cap with a chimney up into its neck. Also removes the motor box's bar over the gears, raises its front plate for the idler pin, notches the head's rim for the idler, and cuts the head floor out so the housing sits on the motor box, keyed by its two pads and held by two M2 screws up through a tab on the box's back end. Deletes the `Unused` collection. Prints any clash. Input is motor_box.py run with `OWN_GEARS=1` (see NOTES). `blender -b work/strip15-own.blend -P scripts/v8/turbo.py -- work/strip17.blend` |
-| `../v8/strip18.py` | strip18: run on Marcelo's re-saved strip17 (parts grouped by plate). Closes the gear plate's pin holes into pots (2 mm out of the front face, open on the gear side only), joins gear_4_spacer into the gear plate, starts the pins at the pot floors, and sets print colours (motor_box, fan housing and lid, gear plate black; fan red). Prints clashes and lifts the gear plate. `blender -b work/strip17.blend -P scripts/v8/strip18.py -- work/strip18.blend` |
-| `../v8/export_strip.py` | Exports every printed part of a strip file (meshes outside the 'Not printed' collections) as a centred STL, one folder per print colour (`black/`, `red/`, `grey/`), and prints each part's size and open edges. `blender -b work/strip18.blend -P scripts/v8/export_strip.py -- output/strip18` |
+
+## Tests
+
+`tests/test_pipeline.py`, run in Blender from `Models/Engine`, a few seconds:
+`/Applications/Blender.app/Contents/MacOS/Blender -b -P tests/test_pipeline.py`. Small made-up meshes: the STL
+check, centred STLs, colours, `strip_to_run.py` (engine parts to the source, designed parts written closed and
+under their own name, unchanged parts reused), and that no script but `stlout.py` writes STLs. Run them after
+changing any script here.
+
+## Archive (`archive/`): scripts that only run on older files
+
+| Folder | What |
+| --- | --- |
+| `archive/v1-v4/` | v1-v4: `build.sh` (from the downloaded model, `build1-6.py`, `export.py`) and the view/section helpers; v4's `extract.py`, `partviews.py` |
+| `archive/v5/` | v5's source preparation: `prepare.py` (merge, split, rename into `source/engine-parts.blend`), its helpers `parts.py`, `recover.py` (pieces deleted in the hand simplification, from `source/engine.usdz`) |
+| `archive/v6/` | `name.py`: names Marcelo's strip10 pieces and colours them, saving strip11 |
+| `archive/strip12-17/` | the steps that built strip13-17, each on the strip before it: `gear_drive.py` (strip12 gear drive), `place_gears.py` (strip13), `cut_holes.py` (strip14 head holes), `motor_box.py` (strip15 motor box; `OWN_GEARS=1` for Marcelo's gears), `turbo.py` (strip16-17: smoke fan, housing and lid, his gears, gear plate, rails; gear 6 10T). Usage lines are at the top of each |
 
 ## Sources
 
@@ -137,3 +159,4 @@ profile.
 | `source/engine-simplified-v6.blend` | v6 (copy of strip11, first version) |
 | `source/engine-simplified-v7.blend` | v7 (Marcelo's strip11, better quality, middle removed) |
 | `source/engine-simplified-v8.blend` | v8 (strip14: 10 cm, head with 8 holes; the motor, gears, rod and pin and the `Cylinder` cutter left out) |
+| `source/engine-simplified-v9.blend` | v9 (strip18's engine parts, made by `strip_to_run.py`; the designed parts are not in it) |

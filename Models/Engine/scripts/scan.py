@@ -41,6 +41,8 @@ allv = np.concatenate([t.reshape(-1, 3) for t in TR.values()])
 lo = allv.min(0); k = LENGTH / (allv[:, 0].max() - lo[0])
 if os.environ.get('MM_PER_UNIT'): k = float(os.environ['MM_PER_UNIT'])   # v8: the source is already at print size
 for n in TR: TR[n] = (TR[n] - lo) * k                       # mm, min corner at 0, orientation kept
+if os.environ.get('MM_PER_UNIT'):                           # engine mm (strip files, metres) -> scan mm, for shape.KEEP_BOXES
+    shaping.WORLD_TO_SCAN = lambda p, lo=lo, k=k: (np.asarray(p, float) / 1000.0 - lo) * k
 log('pieces', len(TR), 'scale', round(float(k), 3))
 
 def sample(T, step, max_pts=4_000_000):

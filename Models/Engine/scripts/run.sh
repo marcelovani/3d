@@ -2,8 +2,8 @@
 # Scan every piece of the simplified source, one Blender process per piece, so memory is
 # released between pieces. A watchdog kills Blender above LIMIT_KB (default 4 GB).
 # Pieces whose STL already exists are skipped, so a stopped run can be resumed.
-# Usage: scripts/v5/run.sh [out dir] [piece ...] [option=value ...]   (from Models/Engine; no pieces = all,
-#        biggest first). Options, anywhere on the line (scripts/v5/README.md has them all):
+# Usage: scripts/run.sh [out dir] [piece ...] [option=value ...]   (from Models/Engine; no pieces = all,
+#        biggest first). Options, anywhere on the line (scripts/README.md has them all):
 #   include_structure=true   also slice each plate with Cura's engine and save plate-<colour>-structure-<support>.blend
 #                            with the supports and skirt in their own colours, and grams (structure.py)
 #   support=normal|tree|none   support_where=everywhere|buildplate   layer=0.28   (for include_structure)
@@ -12,7 +12,7 @@
 #   <out>/main/    engine.blend (every part together), engine-<colour>.stl, contact-sheet.png
 #   <out>/plates/  plate-<colour>.stl and .blend, the parts turned and laid out to print
 set -u
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/.."
 B=/Applications/Blender.app/Contents/MacOS/Blender
 SRC=${SRC:-source/engine-parts.blend}
 ARGS=(); INCLUDE_STRUCTURE=${INCLUDE_STRUCTURE:-false}
@@ -37,7 +37,7 @@ for o in sorted((o for o in bpy.data.objects if o.type=='MESH'), key=lambda o:-l
 for n in $NAMES; do
   [ -f "$P/$n.stl" ] && { echo "skip $n"; continue; }
   L0=$(wc -l < "$OUT/log.txt" 2>/dev/null || echo 0)
-  $B -b -P scripts/v5/scan.py -- "$SRC" "$P" "$n" >> "$OUT/log.txt" 2>&1 &
+  $B -b -P scripts/scan.py -- "$SRC" "$P" "$n" >> "$OUT/log.txt" 2>&1 &
   PID=$!; PEAK=0
   while kill -0 $PID 2>/dev/null; do
     R=$(ps -o rss= -p $PID 2>/dev/null | tr -d ' '); R=${R:-0}
@@ -53,15 +53,17 @@ done
 [ -s "$OUT/warnings.txt" ] && printf '\n!!!!!!!! WARNINGS: parts lost pieces, check the source (%s) !!!!!!!!\n%s\n\n' "$OUT/warnings.txt" "$(cat "$OUT/warnings.txt")"
 # make parts that sit on each other fit (pulley holes opened to their pins, pockets cut for them).
 # NO_FIT=1 skips it: v6 has holes for metal pins instead of printed pins (Marcelo 2026-11-22).
-[ -z "${NO_FIT:-}" ] && $B -b -P scripts/v5/fit.py -- "$P" 2>&1 | grep -E "^FIT|Error"
+[ -z "${NO_FIT:-}" ] && $B -b -P scripts/fit.py -- "$P" 2>&1 | grep -E "^FIT|Error"
 # each part's .blend as a normal file that opens with the part showing, centred
-$B -b -P scripts/v5/partblends.py -- "$P" 2>&1 | grep -E "Error"
+$B -b -P scripts/partblends.py -- "$P" 2>&1 | grep -E "Error"
 # every part together in its print colour: main/engine.blend, and one STL per colour
-$B -b -P scripts/v5/assemble.py -- "$OUT" 2>&1 | grep -E "^ASSEMBLE|Error"
-$B -b "$OUT/main/engine.blend" -P scripts/v5/sheet.py -- "$OUT/main/contact-sheet.png" 4 2>&1 | grep -E "SHEET|Error"
+$B -b -P scripts/assemble.py -- "$OUT" 2>&1 | grep -E "^ASSEMBLE|Error"
+$B -b "$OUT/main/engine.blend" -P scripts/sheet.py -- "$OUT/main/contact-sheet.png" 4 2>&1 | grep -E "SHEET|Error"
 # print plates: each colour's parts turned for the least support and laid out on the bed
-$B -b "$OUT/main/engine.blend" -P scripts/v5/plates.py 2>&1 | grep -E "^PLATE|Error"
+$B -b "$OUT/main/engine.blend" -P scripts/plates.py 2>&1 | grep -E "^PLATE|Error"
 # print structure preview: slice each plate, draw supports and skirt in their own colours, grams per plate
 if [ "$INCLUDE_STRUCTURE" = true ]; then
-  $B -b -P scripts/v5/structure.py -- "$OUT" 2>&1 | grep -E "^STRUCT|Error"
+  $B -b -P scripts/structure.py -- "$OUT" 2>&1 | grep -E "^STRUCT|Error"
 fi
+# every STL must be a closed solid; a hole stops here, loudly (checkstl.py, Marcelo 2026-12-04)
+$B -b -P scripts/checkstl.py -- "$OUT" 2>&1 | grep -E "^CHECKSTL|Error"

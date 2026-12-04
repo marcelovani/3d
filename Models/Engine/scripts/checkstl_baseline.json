@@ -1,0 +1,17 @@
+{
+ "_why": "mm2 of wall thinner than THIN in each scanned part as of v9 (2026-12-04): voxel scan pinch points, mostly inside the intake channels and along the head rim. checkstl.py fails a scanned part only if it gets worse than this (+10% and +0.5 mm2). Designed parts have no baseline: any more than THIN_AREA fails.",
+ "v9": {
+  "air_filter": 2.1,
+  "alternator_pulley": 0.2,
+  "block": 19.6,
+  "crank_pulley": 0.2,
+  "cylinder_head": 31.1,
+  "exhaust_manifold": 2.6,
+  "fan": 0.9,
+  "flywheel": 0.5,
+  "intake_manifold": 92.2,
+  "oil_cap": 0.2,
+  "rocker_cover": 1.5,
+  "sump": 1.7
+ }
+}

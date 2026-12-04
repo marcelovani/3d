@@ -6,7 +6,7 @@
 # - print colours: motor_box, fan_housing, fan_housing_lid, gear_plate black; cross_flow_fan red;
 # - the two pins start at the pots' floors.
 # Prints anything the gear plate cuts into and lifts the gear plate straight up out of the block.
-# Usage: blender -b work/strip17.blend -P scripts/v8/strip18.py -- work/strip18.blend
+# Usage: blender -b work/strip17.blend -P scripts/strip18.py -- work/strip18.blend
 import sys, math, bpy, bmesh, numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree

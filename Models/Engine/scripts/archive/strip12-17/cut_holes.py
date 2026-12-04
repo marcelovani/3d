@@ -4,7 +4,7 @@
 # the head around it (MARGIN mm), with Exact + hole tolerant + self intersection (then Float, then plain Exact,
 # if a sheet is still standing in the hole), and the patch is welded back.
 # Each hole is then checked: 12 rays along it, inside its radius, must not hit the head.
-# Usage: blender -b work/strip13.blend -P scripts/v8/cut_holes.py -- work/strip14.blend
+# Usage: blender -b work/strip13.blend -P scripts/archive/strip12-17/cut_holes.py -- work/strip14.blend
 import bpy, bmesh, sys, numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree

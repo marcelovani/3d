@@ -9,6 +9,7 @@ from mathutils import Vector
 
 def export(objs, path):
     """Write objs into one STL, centred on their combined bounding box. Their positions are restored."""
+    bpy.context.view_layer.update()     # a new object's world matrix is not set until then (2026-12-04: not centred)
     pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
     mid = Vector([(min(p[i] for p in pts) + max(p[i] for p in pts)) / 2 for i in range(3)])
     for o in objs: o.location -= mid

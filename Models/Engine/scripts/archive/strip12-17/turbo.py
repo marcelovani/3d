@@ -22,7 +22,7 @@
 # pockets under it, and two M2 screws go up through the tab into it from below (Marcelo). The 'Unused'
 # collection and its objects are deleted. Prints any part that cuts into another.
 # Port 1 (intake and exhaust) is closed by two plates on the housing; a stray head face is deleted.
-# Usage: blender -b work/strip15-own.blend -P scripts/v8/turbo.py -- work/strip17.blend
+# Usage: blender -b work/strip15-own.blend -P scripts/archive/strip12-17/turbo.py -- work/strip17.blend
 import sys, math, bpy, bmesh, numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree

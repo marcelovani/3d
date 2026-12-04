@@ -3,10 +3,10 @@
 # Usage: ./build.sh [model zip, default source/engine-gltf.zip] [output folder, default output/latest]
 # Needs: Blender 4.5+ (uses the MANIFOLD boolean solver), at /Applications/Blender.app
 set -euo pipefail
-HERE="$(cd "$(dirname "$0")" && pwd)"
+HERE="$(cd "$(dirname "$0")/../../.." && pwd)"   # Models/Engine (moved to scripts/archive/v1-v4, 2026-12-04)
 ZIP="${1:-$HERE/source/engine-gltf.zip}"
 OUT="${2:-$HERE/output/latest}"
-HERE="$(cd "$(dirname "$0")" && pwd)"; SC="$HERE/scripts"
+SC="$HERE/scripts/archive/v1-v4"
 BL=/Applications/Blender.app/Contents/MacOS/Blender
 WORK="$HERE/work"; mkdir -p "$WORK/src"
 unzip -oq "$ZIP" -d "$WORK/src"

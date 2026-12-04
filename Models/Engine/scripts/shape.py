@@ -17,6 +17,20 @@ REACH = 6.0       # mm, how far from the crankcase's inside material may go: web
 TOP_SPAN = 5.0    # mm, the crankcase's outline this far below the head carries on up through the deck
 KEEP_R = 8.0      # mm, material this close to a pulley pin's axis is never hollowed
 KEEP_DEPTH = 15.0 # mm, ... for this far behind the pulley
+# Designed parts of the block, in engine mm (the strip files' coordinates): never hollowed, never dropped as
+# loose. strip15 motor_box.py (Marcelo 2026-12-03): the floor the motor box sits on, and the 4 panels its M2
+# screws go up through from below. The crankcase hollowing carved them away in v9's first scan, leaving a
+# bridge (Marcelo 2026-12-04: "I was expecting to see the support to screw the motor enclosure"). Each box is
+# (x0, x1, y0, y1, z0, z1), a little bigger than the part; only material the scan found inside it is kept.
+# Heights measured in strip18 (OWN_GEARS put the motor, and these with it, 3 mm higher than strip15's notes).
+KEEP_BOXES = [
+    (939.4, 961.6, 70.0, 117.0, -42.7, -40.3),     # floor z -42.5..-40.5, wall to wall
+    (934.8, 939.7, 70.0, 88.7, -45.6, -43.2),      # front panels z -45.4..-43.4, either side
+    (934.8, 939.7, 98.1, 117.0, -45.6, -43.2),
+    (961.3, 966.2, 70.0, 88.7, -45.6, -43.2),      # back panels, either side
+    (961.3, 966.2, 98.1, 117.0, -45.6, -43.2),
+]
+WORLD_TO_SCAN = None  # set by scan.py: engine mm -> scan mm, for KEEP_BOXES
 WARN_LOOSE = 0.5  # cm3, a loose piece this big or bigger is dropped with a WARNING (smaller ones quietly)
 
 
@@ -140,6 +154,13 @@ def block(M, org, G, TR, surface):
     for p in ('crank_pulley', 'alternator_pulley'):
         plo, phi = box(TR[p]); py, pz = (plo[1] + phi[1]) / 2, (plo[2] + phi[2]) / 2
         keep[:ix(0, phi[0] + KEEP_DEPTH)] |= (np.hypot(Y[:, None] - py, Z[None, k0:k2] - pz) < KEEP_R)[None]
+    if WORLD_TO_SCAN is not None:                          # the designed parts: neither inside nor hollowed
+        for x0, x1, y0, y1, z0, z1 in KEEP_BOXES:
+            a = WORLD_TO_SCAN((x0, y0, z0)); b = WORLD_TO_SCAN((x1, y1, z1))
+            inb = ((X >= a[0]) & (X <= b[0]))[:, None, None] & ((Y >= a[1]) & (Y <= b[1]))[None, :, None] \
+                & ((Z[k0:k2] >= a[2]) & (Z[k0:k2] <= b[2]))[None, None, :]
+            keep |= inb & M[:, :, k0:k2]
+        log('designed parts kept: %d boxes, %.2f cm3' % (len(KEEP_BOXES), vox(int((keep & M[:, :, k0:k2]).sum()))))
     Cx &= ~keep
     near = Cx.copy(); near[:, :, kU - k0:] |= U[:, :, None]
     sl = (slice(None), slice(None), slice(k0, k2))
@@ -179,7 +200,11 @@ def block(M, org, G, TR, surface):
     clo, chi = box(TR['crank_pulley'])
     anchor = np.zeros(shape, bool)                         # the crank pin: never hollowed, part of the block
     anchor[:ix(0, chi[0] + KEEP_DEPTH)] = (np.hypot(Y[:, None] - cy, Z[None, :] - cz) < KEEP_R)[None]
-    Mm = smooth(M) >= 0.5                                  # what the mesh will keep (thin bridges vanish)
+    Mm = smooth(M) >= 0.5
+    if WORLD_TO_SCAN is not None:                          # the designed parts are part of the block, not loose bits
+        for x0, x1, y0, y1, z0, z1 in KEEP_BOXES:
+            a = WORLD_TO_SCAN((x0, y0, z0)); b = WORLD_TO_SCAN((x1, y1, z1))
+            anchor[ix(0, a[0]):ix(0, b[0]) + 1, ix(1, a[1]):ix(1, b[1]) + 1, ix(2, a[2]):ix(2, b[2]) + 1] = True                                  # what the mesh will keep (thin bridges vanish)
     todo = Mm & ~flood(anchor & Mm, ~Mm, (0, 1, 2)); del Mm, anchor, H
     small = 0
     while todo.any():

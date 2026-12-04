@@ -4,7 +4,7 @@
 # from below (sump off) through panels on the block into panels on the box (Marcelo; images/strip15-screw-panels.png).
 # The crank 30T moves 5 mm back (x 928-931): block ribs at x 918-926 cover the old front gear layer from above.
 # All sizes in mm, x along the crank (front = pulley = smaller x). Gears are still MODULE 0.5 placeholders.
-# Usage: blender -b work/strip14.blend -P scripts/v8/motor_box.py -- work/strip15.blend
+# Usage: blender -b work/strip14.blend -P scripts/archive/strip12-17/motor_box.py -- work/strip15.blend
 import sys, os, math, bpy, bmesh, numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree

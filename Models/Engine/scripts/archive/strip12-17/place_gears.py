@@ -7,9 +7,9 @@
 # MOTOR_DIST, MOTOR_ANGLE, MOTOR_TIP_X. With the engine at 15 cm the motor fitted 75-105 degrees; at 10 cm
 # only 90 degrees with the tip at x 925-945 (below the crank it cuts into the sump, elsewhere the block),
 # and only at 19.8 mm: nearer, the middle 30T cuts into the block. Gears are moved, never resized: their
-# sizes come from scripts/v8/gear_drive.py (MODULE 0.5 placeholders until the nylon gears are measured).
+# sizes come from scripts/archive/strip12-17/gear_drive.py (MODULE 0.5 placeholders until the nylon gears are measured).
 # Prints any part of the drive that cuts into another part of the engine.
-# Usage: blender -b work/strip13.blend -P scripts/v8/place_gears.py -- work/strip13.blend
+# Usage: blender -b work/strip13.blend -P scripts/archive/strip12-17/place_gears.py -- work/strip13.blend
 import sys, os, math, bpy, numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree

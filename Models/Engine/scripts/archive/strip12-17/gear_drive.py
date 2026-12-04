@@ -5,7 +5,7 @@
 #
 # Writes <out>.blend and <out>.obj, in strip12's units (1 unit = 1 m, shown as cm), already in place,
 # so File > Import (OBJ) or File > Append (blend, collection 'gear_drive') drops them where they belong.
-# Usage: blender -b work/strip12.blend -P scripts/v8/gear_drive.py -- <out without extension>
+# Usage: blender -b work/strip12.blend -P scripts/archive/strip12-17/gear_drive.py -- <out without extension>
 import sys, math, bpy, bmesh, numpy as np
 from mathutils import Vector, Matrix
 

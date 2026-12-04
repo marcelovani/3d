@@ -7,7 +7,7 @@
 #
 # apply(objects) gives each part a material in its colour (Blender's Solid view shows it) and, unless
 # collections=False, puts it in a collection per colour. Run on its own, it colours the open file and saves it:
-#   blender -b source/engine-parts.blend -P scripts/v5/colours.py
+#   blender -b source/engine-parts.blend -P scripts/colours.py
 import bpy
 
 RGBA = {'black': (0.03, 0.03, 0.03, 1), 'red': (0.65, 0.04, 0.03, 1), 'grey': (0.55, 0.55, 0.57, 1)}
@@ -16,6 +16,10 @@ COLOUR = {
     'rocker_cover': 'black', 'intake_manifold': 'black', 'exhaust_manifold': 'black',
     'cylinder_head': 'grey', 'alternator_pulley': 'grey', 'block': 'grey', 'crank_pulley': 'grey', 'flywheel': 'grey',
 }
+ENGINE = tuple(COLOUR)          # the engine's own parts: open source surfaces that scan.py turns into solids
+# Parts designed in the strip files (strip15-18), closed solids, never scanned (Marcelo 2026-12-04)
+COLOUR.update({'motor_box': 'black', 'gear_plate': 'black', 'fan_housing': 'black', 'fan_housing_lid': 'black',
+               'cross_flow_fan': 'red'})
 
 
 def colour_of(name): return COLOUR.get(name, 'grey')
