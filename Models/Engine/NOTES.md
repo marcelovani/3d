@@ -1490,4 +1490,5 @@ check (points inside both): the block only touches the motor box (0.11 mm at mos
 head/lid under 0.3 mm3, as in v9. Plates: black 37.4 g + 16.5 support, 5.1 h; red 20.4 + 14.2, 2.7 h; grey
 76.5 + 50.3, 10.5 h. Gearbox test plate (motor box + gear plate, supports from the bed): 6.5 g + 2.0 support,
 0.8 h. Marcelo: add the lid, to try the 3rd screw: 12.7 g + 3.0 support, 1.4 h,
-`output/v10/plates/plate-gearbox-normal.gcode`. Not sent to the printer.
+`output/v10/plates/plate-gearbox-normal.gcode`, uploaded to the printer (http://ender.local) as
+`v10-gearbox-test.gcode`, not started.
