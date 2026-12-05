@@ -9,7 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, 'scripts')
 BLENDER = bpy.app.binary_path
 sys.path.insert(0, SCRIPTS)
-import colours, stlout, checkstl
+import colours, stlout, checkstl, shape
 
 
 def cube(name, size=10.0, at=(0, 0, 0), drop_face=False, coll=None):
@@ -166,6 +166,40 @@ class StripToRun(unittest.TestCase):
         self.assertIn('PREP flywheel: unchanged', log); self.assertIn('PREP block: changed', log)
         self.assertTrue(os.path.exists(os.path.join(out, 'parts', 'flywheel.stl')))
         self.assertFalse(os.path.exists(os.path.join(out, 'parts', 'block.stl')))
+
+    def test_rescan_overrides_reuse(self):
+        """2026-12-05 strip21: shape.py's CLEAR_BOXES changed the block's scan but not its mesh; v9's scan was reused."""
+        prev_src, prev_out = os.path.join(self.d, 'prev.blend'), os.path.join(self.d, 'prev')
+        os.makedirs(os.path.join(prev_out, 'parts'))
+        self.run_prep(self.strip, prev_src, os.path.join(self.d, 'x'))
+        for n in ('block', 'flywheel'):
+            for ext in ('.stl', '.blend'): open(os.path.join(prev_out, 'parts', n + ext), 'w').write('previous scan')
+        out = os.path.join(self.d, 'out')
+        log = self.run_prep(self.strip, os.path.join(self.d, 'src.blend'), out,
+                            {'PREV_SRC': prev_src, 'PREV_OUT': prev_out, 'RESCAN': 'block'})
+        self.assertIn('PREP block: RESCAN', log); self.assertIn('PREP flywheel: unchanged', log)
+        self.assertFalse(os.path.exists(os.path.join(out, 'parts', 'block.stl')))
+
+
+class Shape(unittest.TestCase):
+    """2026-12-05 strip21: the box and panel grew into the scanned block and head; clear() cuts room for them."""
+
+    def setUp(self): self.saved = shape.WORLD_TO_SCAN, dict(shape.CLEAR_BOXES)
+    def tearDown(self): shape.WORLD_TO_SCAN, shape.CLEAR_BOXES = self.saved[0], self.saved[1]
+
+    def test_clear_empties_inside_the_box_only(self):
+        shape.WORLD_TO_SCAN = lambda p: p
+        shape.CLEAR_BOXES = {'t': [(2.0, 5.0, 2.0, 5.0, 2.0, 5.0)]}
+        M = shape.clear(np.ones((10, 10, 10), bool), np.zeros(3), 1.0, 't')
+        self.assertFalse(M[2:5, 2:5, 2:5].any())            # centres 2.5-4.5 are inside
+        self.assertEqual(int(M.sum()), 1000 - 27)            # nothing else touched
+
+    def test_clear_does_nothing_without_the_scan_frame(self):
+        shape.WORLD_TO_SCAN = None
+        self.assertTrue(shape.clear(np.ones((4, 4, 4), bool), np.zeros(3), 1.0, 'block').all())
+
+    def test_every_clear_box_part_is_shaped(self):
+        for n in shape.CLEAR_BOXES: self.assertIn(n, shape.SHAPES, n)
 
 
 class Guard(unittest.TestCase):

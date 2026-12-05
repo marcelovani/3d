@@ -34,7 +34,22 @@ KEEP_BOXES = [
 # except in these bands (engine mm, x), one at each end, where the slope under it stays as a thin rib from each
 # wall (Marcelo 2026-12-04, option C: the full slopes were about 4.5 g). The panels keep their small slopes.
 FLOOR_RIBS = ((939.6, 940.8), (960.2, 961.4))
-WORLD_TO_SCAN = None  # set by scan.py: engine mm -> scan mm, for KEEP_BOXES
+# Room cut out of a scanned part for the designed parts, in engine mm, (x0, x1, y0, y1, z0, z1) as KEEP_BOXES.
+# strip21 (Marcelo 2026-12-05): the motor box and front panel went from 15.6 to 17 mm wide (y 84.9-101.9),
+# the box top 1 mm thicker, the panel down past the axle and up past the fan housing. The block and head
+# were scanned round the old ones, so each box is the new part plus 0.2 mm all round.
+CLEAR_BOXES = {
+    'block': [
+        (929.0, 981.2, 84.7, 102.1, -40.3, -17.9),     # the box, above the floor it sits on
+        (927.5, 929.2, 84.7, 102.1, -56.0, -17.9),     # the front panel, down past the axle
+        (936.9, 939.5, 91.0, 95.8, -43.6, -40.3),      # the middle pin's pot under the box floor
+    ],
+    'cylinder_head': [
+        (927.2, 981.2, 84.7, 102.1, -21.0, -18.25),    # the box top
+        (927.2, 929.2, 84.7, 102.1, -21.0, -17.0),     # the front panel's top edge
+    ],
+}
+WORLD_TO_SCAN = None  # set by scan.py: engine mm -> scan mm, for KEEP_BOXES and CLEAR_BOXES
 WARN_LOOSE = 0.5  # cm3, a loose piece this big or bigger is dropped with a WARNING (smaller ones quietly)
 
 
@@ -107,6 +122,20 @@ def smooth(M):
 
 def box(T):
     p = T.reshape(-1, 3); return p.min(0), p.max(0)
+
+
+def clear(M, org, G, name):
+    """Empty the voxels whose centres are inside CLEAR_BOXES[name] (engine mm)."""
+    if WORLD_TO_SCAN is None: return M
+    X, Y, Z = (org[i] + (np.arange(M.shape[i]) + 0.5) * G for i in range(3))
+    for x0, x1, y0, y1, z0, z1 in CLEAR_BOXES.get(name, ()):
+        a, b = WORLD_TO_SCAN((x0, y0, z0)), WORLD_TO_SCAN((x1, y1, z1))
+        i = lambda V, d: np.flatnonzero((V >= min(a[d], b[d])) & (V <= max(a[d], b[d])))
+        xi, yi, zi = i(X, 0), i(Y, 1), i(Z, 2)
+        if len(xi) and len(yi) and len(zi):
+            n = int(M[np.ix_(xi, yi, zi)].sum()); M[np.ix_(xi, yi, zi)] = False
+            log('%s: cleared %.2f cm3 for the designed parts' % (name, n * G ** 3 / 1000))
+    return M
 
 
 def block(M, org, G, TR, surface):
@@ -258,7 +287,7 @@ def block(M, org, G, TR, surface):
     void = ~M & ~flood(edge, M, (0, 1, 2)); del edge
     M |= void
     log('sealed holes filled: %.2f cm3' % vox(void.sum()))
-    return M
+    return clear(M, org, G, 'block')
 
 
 # --- manifolds: air channels (Marcelo 2026-12-02) ---------------------------------------------------
@@ -375,5 +404,6 @@ def channel_width(C, G, name):
 
 
 SHAPES = {'block': block,
+          'cylinder_head': lambda M, org, G, TR, surface: clear(M, org, G, 'cylinder_head'),
           'exhaust_manifold': lambda M, org, G, TR, surface: manifold(M, org, G, TR, surface, 'exhaust_manifold'),
           'intake_manifold': lambda M, org, G, TR, surface: manifold(M, org, G, TR, surface, 'intake_manifold')}

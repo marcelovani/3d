@@ -1462,3 +1462,32 @@ has lying on the other side equal (motor box 0.7 cm3), on end 2.7, upside down 1
 only (`SUPPORT_WHERE=buildplate`) save 0.5 g: 1.3 g support, 36 min. That one went to the printer as
 `v9-gearbox-test.gcode` (Marcelo: yes, it's a fit test). Before it he used Mainsail's Extrude button, which
 pushed too much too fast; after an emergency stop Klipper needs `FIRMWARE_RESTART` (`/printer/firmware_restart`).
+
+## strip21: the gearbox after the first print (2026-12-05)
+
+Marcelo's feedback on the test print (motor box and gear plate), `scripts/strip21.py` on strip20:
+- 0. Gears rebuilt with their real hubs: gear 1 4 mm (1 + 1.75 + 1.25), gear 2 5.7, gear 3 4.93, gear 4 1.5 +
+  1 mm hub (assumed on the front). Gear plate thinned to 1.3 mm (x 927.7-929.0) for the hubs; gear 4's spacer
+  kept on it, cut back to x 932.35.
+- 1-2. Motor box top 2 mm (z -20.3..-18.3), 17 wide end to end (y 84.9-101.9), tab included; floor and back
+  plate 17 too. The model motor now overlaps the top by 0.9: the real one sits 1 mm lower.
+- 3. Front pillars d 4.5 (4.6 touched the side and left open edges), at y 87.2 / 99.6.
+- 4. Gear 4's pin hole to x 938.5; the middle pin gets a pot under the floor, hole to 938.6. Pins lengthened.
+- 6-9. Gear plate 17 wide, down to z -55.5 with an upside-down U on the crank rod, up past the fan housing
+  with an L leg over the lid (x 926.7-941, z -1.42..0.6) and a 3rd screw, M2 x 8 at (937.35, 93.4), into a
+  1.6 pilot in the lid.
+- The block and head are scans, so `shape.CLEAR_BOXES` empties the new room in them when they're scanned;
+  `strip_to_run.py` takes `RESCAN=block,cylinder_head`, since a shape.py change doesn't change the mesh.
+- Open edges: the EXACT solver left 98 on the motor box (touching and coincident faces). Fixed with `use_self`
+  on the motor box only (it gave the fan housing 3) and the pin holes cut at 2.05 over the old 2.0 ones.
+  All four designed parts: 0 open edges, nothing under 0.3 mm, no clashes. 21 tests pass.
+
+### v10: strip21 through run.sh (2026-12-05)
+
+Built as in scripts/README.md's Quick start, with `RESCAN=block,cylinder_head`. `CLEAR_BOXES` emptied 0.33 cm3
+of the block and 0.18 of the head. All 24 STLs closed, designed parts with no wall under 0.3 mm. Overlap
+check (points inside both): the block only touches the motor box (0.11 mm at most); block/gear plate and
+head/lid under 0.3 mm3, as in v9. Plates: black 37.4 g + 16.5 support, 5.1 h; red 20.4 + 14.2, 2.7 h; grey
+76.5 + 50.3, 10.5 h. Gearbox test plate (motor box + gear plate, supports from the bed): 6.5 g + 2.0 support,
+0.8 h. Marcelo: add the lid, to try the 3rd screw: 12.7 g + 3.0 support, 1.4 h,
+`output/v10/plates/plate-gearbox-normal.gcode`. Not sent to the printer.

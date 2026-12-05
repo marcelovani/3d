@@ -14,12 +14,13 @@ All scripts run in Blender 5.3 headless (`/Applications/Blender.app/Contents/Mac
 ## Quick start
 
 ```bash
-# the current version (v9): strip20. First get the strip file ready (engine parts to a source; unchanged
-# parts reuse v8's scans; the designed parts written as they are), then scan, plate and check
-PREV_SRC=source/engine-simplified-v8.blend PREV_OUT=output/v8 \
-  /Applications/Blender.app/Contents/MacOS/Blender -b work/strip20.blend -P scripts/strip_to_run.py -- \
-  source/engine-simplified-v9.blend output/v9
-MM_PER_UNIT=1000 SRC=source/engine-simplified-v9.blend NO_FIT=1 scripts/run.sh output/v9 include_structure=true support=normal
+# the current version (v10): strip21. First get the strip file ready (engine parts to a source; unchanged
+# parts reuse v9's scans, except RESCAN's: shape.py's CLEAR_BOXES changed theirs; the designed parts written
+# as they are), then scan, plate and check
+PREV_SRC=source/engine-simplified-v9.blend PREV_OUT=output/v9 RESCAN=block,cylinder_head \
+  /Applications/Blender.app/Contents/MacOS/Blender -b work/strip21.blend -P scripts/strip_to_run.py -- \
+  source/engine-simplified-v10.blend output/v10
+MM_PER_UNIT=1000 SRC=source/engine-simplified-v10.blend NO_FIT=1 scripts/run.sh output/v10 include_structure=true support=normal
 ```
 
 `run.sh` skips parts whose `parts/<part>.stl` already exists. To rescan a part, delete its `.stl` and
@@ -62,7 +63,7 @@ object property `assembled_at`.
 1. **`scan.py`**: a virtual 3D scanner, one Blender process per part. A voxel is outside when a ray
    from it reaches open space in any of 78 directions, and everything else is solid. Thin sheets are thickened
    to 0.6 mm, OpenVDB makes a closed mesh, and loose specks are dropped. Writes `parts/<part>.stl` and `.blend`.
-2. **`shape.py`** (called by `scan.py`, block only), in voxels before meshing:
+2. **`shape.py`** (called by `scan.py` for the block, the head and both manifolds), in voxels before meshing:
    - the crankcase gets a plain inside 2 mm thick. It's open at the top and bottom and only widens going up,
      so it needs no supports inside;
    - walls are measured across and up and down, so no slits are cut through them;
@@ -72,6 +73,9 @@ object property `assembled_at`.
    - the alternator is filled solid inside its can, and sealed holes are filled;
    - `KEEP_BOXES` (engine mm): designed parts inside the crankcase that are never hollowed and never dropped as
      loose: the motor box's floor and its 4 screw panels. Add a box for anything designed inside the block.
+   - `CLEAR_BOXES` (engine mm, per part, block and cylinder_head): room emptied for the designed parts, last
+     thing before meshing: the motor box, front panel and the middle pin's pot (strip21). A change here
+     changes the scan, not the mesh, so run `strip_to_run.py` with `RESCAN=` those parts.
 
    And both manifolds (air in through the intake, smoke out through the exhaust), so their pipes are open:
    - the pipe insides are found by flooding in from outside through the part's own surface. The scan
@@ -133,10 +137,11 @@ profile.
 
 | Script | What it does |
 | --- | --- |
-| `strip_to_run.py` | gets a strip file ready for `run.sh`: the engine's own parts (`colours.ENGINE`) to a source `.blend`; with `PREV_SRC`/`PREV_OUT`, parts whose mesh is unchanged reuse that scan; every other closed part outside the `Not printed` collections (motor box, gear plate, fan housing and lid, cross-flow fan) written to `<out>/parts` as it is, in the scan's frame (mm, the source's min corner at 0), never scanned. See Quick start |
+| `strip_to_run.py` | gets a strip file ready for `run.sh`: the engine's own parts (`colours.ENGINE`) to a source `.blend`; with `PREV_SRC`/`PREV_OUT`, parts whose mesh is unchanged reuse that scan, except those named in `RESCAN` (comma-separated); every other closed part outside the `Not printed` collections (motor box, gear plate, fan housing and lid, cross-flow fan) written to `<out>/parts` as it is, in the scan's frame (mm, the source's min corner at 0), never scanned. See Quick start |
 | `strip18.py` | strip18: run on Marcelo's re-saved strip17 (parts grouped by plate). Closes the gear plate's pin holes into pots (2 mm out of the front face, open on the gear side only), joins gear_4_spacer into the gear plate, starts the pins at the pot floors, and sets print colours (motor_box, fan housing and lid, gear plate black; fan red). Prints clashes and lifts the gear plate. `blender -b work/strip17.blend -P scripts/strip18.py -- work/strip18.blend`. The next change is `strip19.py`, on strip18 |
 | `strip19.py` | strip19, on strip18: removes a 0.02 mm strip left along the fan housing's exhaust side (the strip cut now follows the fan's height). `blender -b work/strip18.blend -P scripts/strip19.py -- work/strip19.blend` |
-| `strip20.py` | strip20, on strip19: thin walls in the designed parts. Motor box: side walls beside the motor (0.2 mm, can't be thicker) removed, gear 4's pin hole stops at the pin, pilot holes 0.6 under the floor's top. Fan housing: rail slots end 0.2 past the rails (0.6 wall to the fan), port-plate fins gone, coil cradle lips 0.8 mm. Gear 6 turned 13.5 deg. Checks thin walls, clashes. `blender -b work/strip19.blend -P scripts/strip20.py -- work/strip20.blend`. The next change is `strip21.py`, on strip20 |
+| `strip20.py` | strip20, on strip19: thin walls in the designed parts. Motor box: side walls beside the motor (0.2 mm, can't be thicker) removed, gear 4's pin hole stops at the pin, pilot holes 0.6 under the floor's top. Fan housing: rail slots end 0.2 past the rails (0.6 wall to the fan), port-plate fins gone, coil cradle lips 0.8 mm. Gear 6 turned 13.5 deg. Checks thin walls, clashes. `blender -b work/strip19.blend -P scripts/strip20.py -- work/strip20.blend`. |
+| `strip21.py` | strip21, on strip20: the gearbox after the first print. Gears with their real hubs (1: 1+1.75+1.25, 2: 5.7, 3: 4.93, 4: 1.5 + 1 hub). Motor box: 17 wide, top 1 mm thicker, pillars d 4.5, gear 4's pin hole deeper, middle pin's pot under the floor. Front panel: 17 wide, 1.3 thick, down past the crank rod with an upside-down U on it, up past the fan housing with an L over the lid for a 3rd screw (pilot in the lid). Motor box booleans use `use_self` (touching faces left open edges). Checks thin walls, open edges, clashes. `blender -b work/strip20.blend -P scripts/strip21.py -- work/strip21.blend`. The next change is `strip22.py`, on strip21 |
 | `checkstl.py` | every STL of a run closed? (run by `run.sh`; also `blender -b -P scripts/checkstl.py -- <out>`) |
 | `contacts.py` | lists which parts touch which, and which have a gap |
 | `colours.py` | the print colour of each part, applied as materials and collections. Edit `COLOUR` to change one. `ENGINE` is the scanned parts; the designed ones are added after it |
@@ -148,7 +153,7 @@ profile.
 `tests/test_pipeline.py`, run in Blender from `Models/Engine`, a few seconds:
 `/Applications/Blender.app/Contents/MacOS/Blender -b -P tests/test_pipeline.py`. Small made-up meshes: the STL
 check, centred STLs, colours, `strip_to_run.py` (engine parts to the source, designed parts written closed and
-under their own name, unchanged parts reused), and that no script but `stlout.py` writes STLs. Run them after
+under their own name, unchanged parts reused unless in `RESCAN`), `shape.clear()` (`CLEAR_BOXES`), and that no script but `stlout.py` writes STLs. Run them after
 changing any script here.
 
 ## Archive (`archive/`): scripts that only run on older files
@@ -169,3 +174,4 @@ changing any script here.
 | `source/engine-simplified-v7.blend` | v7 (Marcelo's strip11, better quality, middle removed) |
 | `source/engine-simplified-v8.blend` | v8 (strip14: 10 cm, head with 8 holes; the motor, gears, rod and pin and the `Cylinder` cutter left out) |
 | `source/engine-simplified-v9.blend` | v9 (strip18's engine parts, made by `strip_to_run.py`; the designed parts are not in it) |
+| `source/engine-simplified-v10.blend` | v10 (strip21's engine parts, as v9) |

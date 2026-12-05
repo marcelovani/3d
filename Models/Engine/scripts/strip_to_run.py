@@ -2,7 +2,8 @@
 # parts in a strip file are open source surfaces that only run.sh's scan turns into solids).
 #   1. <src>: the engine's own parts only (the names in scripts/colours.py ENGINE), '.001' dropped, all shown.
 #   2. <out>/parts: an engine part whose mesh is the same as in PREV_SRC gets PREV_OUT's scan (STL and .blend)
-#      copied, so run.sh skips it; a changed one is left for run.sh to scan.
+#      copied, so run.sh skips it; a changed one is left for run.sh to scan. RESCAN=block,cylinder_head scans
+#      those again anyway: a change to scripts/shape.py changes the scan, not the mesh (strip21, 2026-12-05).
 #   3. <out>/parts: every closed mesh outside the 'Not printed' collections that is not an engine part (motor
 #      box, gear plate, fan housing and lid, cross-flow fan) is written as it is, not scanned (the scan's
 #      0.08-0.25 mm voxels would blur its 1.6-2 mm holes), in the scan's frame: mm, the source's min corner at 0.
@@ -15,6 +16,7 @@ import colours, stlout
 
 SRC, OUT = sys.argv[sys.argv.index('--') + 1:][:2]
 PREV_SRC, PREV_OUT = os.environ.get('PREV_SRC'), os.environ.get('PREV_OUT')
+RESCAN = set(filter(None, os.environ.get('RESCAN', '').split(',')))
 P = os.path.join(OUT, 'parts'); os.makedirs(P, exist_ok=True)
 ENGINE = set(colours.ENGINE)
 
@@ -57,7 +59,8 @@ if PREV_SRC:
     with bpy.data.libraries.load(PREV_SRC) as (src, dst): dst.objects = [n for n in src.objects if n.split('.')[0] in ENGINE]
     for o in dst.objects:
         n = o.name.split('.')[0]
-        if o.type == 'MESH' and n in keys and same(key(o), keys[n]):
+        if n in RESCAN and n in keys: print('PREP %s: RESCAN, to scan' % n)
+        elif o.type == 'MESH' and n in keys and same(key(o), keys[n]):
             for ext in ('.stl', '.blend'): shutil.copy(os.path.join(PREV_OUT, 'parts', n + ext), os.path.join(P, n + ext))
             print('PREP %s: unchanged, %s scan reused' % (n, PREV_OUT))
         elif n in keys: print('PREP %s: changed, to scan' % n)
