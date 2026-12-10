@@ -14,14 +14,13 @@ All scripts run in Blender 5.3 headless (`/Applications/Blender.app/Contents/Mac
 ## Quick start
 
 ```bash
-# the current version (v14): strip24. First get the strip file ready (engine parts to a source; unchanged
-# parts reuse v9's scans, except RESCAN's: shape.py's CLEAR_BOXES changed theirs; the designed parts written
-# as they are), then scan, plate and check
-PREV_SRC=source/engine-simplified-v14.blend PREV_OUT=output/v14 \
-  /Applications/Blender.app/Contents/MacOS/Blender -b work/strip25.blend -P scripts/strip_to_run.py -- \
-  source/engine-simplified-v15.blend output/v15
-rm output/v15/parts/{block,cylinder_head}.*   # v14's copies: shape.py changed, so rescan them
-MM_PER_UNIT=1000 SRC=source/engine-simplified-v15.blend NO_FIT=1 scripts/run.sh output/v15 include_structure=true support=normal
+# the current version (v17): strip27. First get the strip file ready (engine parts to a source; unchanged
+# parts reuse v16's scans; the designed parts written as they are), then scan, plate and check. After a
+# shape.py change, rescan the parts it touches with RESCAN=
+PREV_SRC=source/engine-simplified-v16.blend PREV_OUT=output/v16 RESCAN=block \
+  /Applications/Blender.app/Contents/MacOS/Blender -b work/strip27.blend -P scripts/strip_to_run.py -- \
+  source/engine-simplified-v17.blend output/v17
+LIMIT_KB=6000000 MM_PER_UNIT=1000 SRC=source/engine-simplified-v17.blend NO_FIT=1 scripts/run.sh output/v17 include_structure=true support=normal
 ```
 
 `run.sh` skips parts whose `parts/<part>.stl` already exists. To rescan a part, delete its `.stl` and
@@ -155,6 +154,8 @@ profile.
 | `strip23.py` | strip23, on strip22: the coil holder in the fan housing (two cradles) cut away, and the lid's two rails sticking 6.4 mm out in front cut off. `blender -b work/strip22.blend -P scripts/strip23.py -- work/strip23.blend`. |
 | `strip24.py` | strip24, on strip23: one dovetail latch instead of the two T-rails (prints without support), the housing's and lid's end walls 2 mm thicker inwards, a shorter, simpler fan (5 blades, 3 discs, a boss each end, 2.1 bore for a 2 mm rod; rod holes 2.3; gear 6 bored 2.0, the shaft now fan_shaft_2_mm), the motor box top 1.0 over the motor (the other 0.5 off), a plain-box glycerine tank (Marcelo's shape: flat walls, rim at 5.0, one floor on the tunnel panel, no notches, feed hole closed; cylinder head bosses under its back end cut to -4.7), faces in empty material slots moved to the part's colour. `blender -b work/strip23.blend -P scripts/strip24.py -- work/strip24.blend`. The next change is `strip25.py`, on strip24 |
 | `strip25.py` | strip24 -> strip25: air tunnel and motor box joined as one piece (motor_box), floor shaved under the coil, panel to the V end's back, front wings off, motor wall 2 mm with a ring round the boss hole, legs joined into two bars. `blender -b work/strip24.blend -P scripts/strip25.py -- work/strip25.blend` |
+| `strip26.py` | strip25 -> strip26: motor_box only. Flat underside over the motor from end to end (the motor could not slide in from the back), bump behind the motor 3 times higher. `blender -b work/strip25.blend -P scripts/strip26.py -- work/strip26.blend` |
+| `strip27.py` | strip26 -> strip27: gears 3 and 6 swapped (10T on the motor, 8T on the fan): motor up 0.5, gear 4's pin up 1.0, fan and lid up 0.48, bump moved back for the 25 mm motor, bar 11 solid and 6.5 long, pin holes 16, 17 and 47 only 2 mm deep, drill-yourself holes filled. The block needs a rescan for its notch (shape.py). `blender -b work/strip26.blend -P scripts/strip27.py -- work/strip27.blend` |
 | `checkstl.py` | every STL of a run closed? (run by `run.sh`; also `blender -b -P scripts/checkstl.py -- <out>`) |
 | `contacts.py` | lists which parts touch which, and which have a gap |
 | `colours.py` | the print colour of each part, applied as materials and collections. Edit `COLOUR` to change one. `ENGINE` is the scanned parts; the designed ones are added after it |

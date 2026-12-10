@@ -201,6 +201,11 @@ class Shape(unittest.TestCase):
     def test_every_clear_box_part_is_shaped(self):
         for n in shape.CLEAR_BOXES: self.assertIn(n, shape.SHAPES, n)
 
+    def test_the_blocks_notch_goes_right_through_the_floor(self):
+        """2026-12-10 strip27: the notch stopped at z -40.3 and left a 0.08 mm skin; the floor's top is at -40.22."""
+        notch = [b for b in shape.CLEAR_BOXES['block'] if b[0] < 941 < b[1] and b[2] > 85 and b[3] < 102]
+        self.assertEqual(len(notch), 1); self.assertGreater(notch[0][5], -40.2); self.assertLess(notch[0][4], -43.5)
+
     def test_clear_boxes_reach_the_panel_front(self):
         """2026-12-05 strip22: the panel moved forward to x 926.7; the boxes must clear room from there."""
         for n in ('block', 'cylinder_head'):
@@ -236,8 +241,8 @@ class Strip25(unittest.TestCase):
 
     def test_it_drops_into_the_printed_head_and_block(self):
         """The head's opening was 0.3 mm too narrow a side; later its new backing left a ledge in the way."""
-        e = os.path.join(ROOT, 'output', 'v15', 'main', 'engine.blend')
-        if not os.path.exists(e): self.skipTest('no output/v15')
+        e = os.path.join(ROOT, 'output', 'v17', 'main', 'engine.blend')
+        if not os.path.exists(e): self.skipTest('no output/v17')
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
         names = ['motor_box', 'cylinder_head', 'block']
@@ -252,6 +257,61 @@ class Strip25(unittest.TestCase):
         for dz in (0.5, 1, 2, 4, 8, 15, 25, 40):        # at 0 its legs sit on the block
             m = BVHTree.FromPolygons([v + Vector((0, 0, dz * mm)) for v in P['motor_box'][0]], P['motor_box'][1])
             for n in T: self.assertEqual(len(T[n].overlap(m)), 0, (n, dz))
+
+
+class MotorSlidesIn(unittest.TestCase):
+    """2026-12-10: the v15 box was checked only with the motor in place; from the back the way in was 18.8 mm for a 20 mm motor."""
+    def test_way_in_is_as_tall_as_the_motor_space(self):
+        f = os.path.join(ROOT, 'work', 'strip26.blend')
+        if not os.path.exists(f): self.skipTest('no work/strip26.blend')
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        with bpy.data.libraries.load(f) as (src, dst): dst.objects = ['motor_box']
+        o = dst.objects[0]; bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(o.matrix_world); t = BVHTree.FromBMesh(bm)
+        self.assertEqual([e for e in bm.edges if len(e.link_faces) != 2], [])
+        hit = lambda x, y, d: t.ray_cast(Vector((x / 1000, y / 1000, -0.0294)), Vector((0, 0, d)))[0]
+        for y in (85.9, 89, 93.4, 97, 100.9):               # the motor is 15 wide
+            for x in (941.6, 950, 960, 966.5, 968, 975, 981, 985.5):
+                self.assertAlmostEqual(hit(x, y, 1).z * 1000, -19.3, 2, (x, y))
+        self.assertAlmostEqual(hit(950, 93.4, -1).z * 1000, -39.5, 2)
+        self.assertAlmostEqual(hit(964.5, 93.4, -1).z * 1000, -38.42, 2)      # the bump, 3 times higher
+        bm.free(); bpy.data.objects.remove(o)
+
+
+class GearsSwapped(unittest.TestCase):
+    """2026-12-10 strip27: the 10T gear on the motor, the 8T on the fan. The plate's fan rod hole had stayed 1.7 for a 2 mm rod."""
+    def setUp(self):
+        f = os.path.join(ROOT, 'work', 'strip27.blend')
+        if not os.path.exists(f): self.skipTest('no work/strip27.blend')
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        with bpy.data.libraries.load(f) as (src, dst): dst.objects = ['motor_box', 'gear_plate', 'fan_housing_lid']
+        self.V = Vector; self.T = {}
+        for o in dst.objects:
+            bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(o.matrix_basis)
+            self.assertEqual([e for e in bm.edges if len(e.link_faces) != 2], [], o.name)
+            self.T[o.name] = BVHTree.FromBMesh(bm); bm.free(); bpy.data.objects.remove(o)
+
+    def reach(self, part, at, d):
+        return (self.T[part].ray_cast(self.V(at) / 1000, self.V(d))[3] or 9) * 1000
+
+    def test_motor_slides_in(self):
+        for y in (85.9, 93.4, 100.9):
+            for x in (941.6, 950, 966.5, 975, 985.5): self.assertAlmostEqual(self.reach('motor_box', (x, y, -28.9), (0, 0, 1)), 10.1, 2, (x, y))
+        self.assertAlmostEqual(self.reach('motor_box', (950, 93.4, -28.9), (0, 0, -1)), 10.1, 2)
+        self.assertGreater(self.reach('motor_box', (941.4, 93.4, -38.5), (1, 0, 0)), 25.0)         # floor to bump: 25 mm body
+
+    def test_pins_and_rods_line_up(self):
+        for part, x, z, y, r in (('motor_box', 936, -18.4, 93.4, 1.0), ('gear_plate', 929.5, -18.4, 93.4, 1.0), ('motor_box', 936, -40.9, 93.4, 1.0),
+                                 ('gear_plate', 928, -40.9, 93.4, 1.0), ('motor_box', 938, -28.9, 93.4, 3.2), ('gear_plate', 928.2, -8.86, 90.4, 1.1)):
+            for d in ((0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
+                self.assertAlmostEqual(self.reach(part, (x, y, z), d), r + 0.1 * (r > 3) + 0.05 * (r < 3), delta=0.07, msg=(part, x, z, d))
+        for z in (-18.4, -40.9): self.assertAlmostEqual(self.reach('motor_box', (934, 93.4, z), (1, 0, 0)), 3.0, 2)   # 2 mm deep, Marcelo drills
+        self.assertAlmostEqual(self.reach('gear_plate', (931.7, 93.4, -18.4), (-1, 0, 0)), 3.0, 2)
+        for x in (935.6, 936.5, 937.5, 939, 941.3):                                                # bar 11 is solid, 6.5 long
+            self.assertAlmostEqual(self.reach('motor_box', (x, 93.4, -50), (0, 0, 1)), 6.6, 2, x)
+        self.assertAlmostEqual(self.reach('motor_box', (950, 93.4, -42), (-1, 0, 0)), 8.5, 2)
+        for x, y in ((937.25, 86.75), (963.75, 100.05)): self.assertAlmostEqual(self.reach('motor_box', (x, y, -50), (0, 0, 1)), 6.6, 1)   # no holes
 
 
 class LessSupport(unittest.TestCase):

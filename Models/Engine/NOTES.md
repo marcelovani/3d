@@ -1583,3 +1583,41 @@ Motor box sliced and uploaded to the printer as v15-motor-box.gcode, not started
 check read every 50th vertex, so it refused the tunnel plate and left the morning's old G-code there. Now it reads them all.
 Motor box printed, looks OK (Marcelo). The other black parts (rocker cover, both manifolds, lid, gear plate) are plate-black-rest,
 uploaded as v15-black.gcode, not started (4.3 h, 47.5 g).
+Print of v15-black.gcode started, then stopped by Marcelo while heating (nothing printed): no reprints of parts already printed.
+New plate plate-black-left: rocker cover and both manifolds (3.4 h, 35.3 g), sliced, not uploaded. Gear plate left out
+(same as the v12 print). Tunnel lid left out until Marcelo says if a v14 one was printed (the v12 lid is an older shape).
+Marcelo uses the lid printed last week, so no lid. plate-black-left uploaded as v15-black-2.gcode and started (2026-12-10).
+
+### strip26: the motor slides in (2026-12-10)
+
+The v15 box printed, but the motor didn't go in: the tunnel floor's underside was 1 mm lower behind the motor (way in 18.8 mm,
+motor 20). Mistake: checked only with the motor in place. Sizes drawn in [images/strip25-motor-fit.png](images/strip25-motor-fit.png).
+Marcelo: same height end to end (20.2 mm), bump behind the motor 3 times higher (1.08). `scripts/strip26.py`; built as v16
+(23 STLs closed, 40 tests, new one MotorSlidesIn). plate-tunnel 8.2 g, 0.8 h, sliced, not uploaded. Open: Marcelo's E of 20 mm
+(model 23), and the bump starts 22.7 mm behind the motor's wall, where the model motor's body ends.
+
+### Gears 3 and 6 swapped: drawing only (2026-12-10)
+
+Marcelo's motor body is 25 mm (model 22.7). Gear 6 didn't fit by the fan, about 1 mm too close to gear 4, so Marcelo swapped
+gears 3 and 6. Proposed sizes in [images/motor-box-gears-3.png](images/motor-box-gears-3.png), for Marcelo to check;
+the model isn't changed. A 12.0, B 11.5, C 10.5, D 10.0, E 23.5: motor up 0.5, gear 4 pin up 1.0, fan up 0.48, crank and gear 2
+pin stay. Bump moves behind the 25 mm body. Found: the front plate's fan rod hole is 1.7 mm, missed when the rod went to 2 mm.
+Why gear 6 was 1 mm out is still unknown.
+Marcelo's corrections, now in the drawing: gears 1 and 4 have 2 mm holes; total lengths gear 1 4.1, gear 2 5.7-5.8, gear 4 4.0,
+gear on the motor 4.9. So the cup in front of gear 4 goes 3.4 -> 1.7. No printed holes in 10, 11, 24, 25, 35 (Marcelo drills;
+the pin holes stay). Front leg bar (11) 4.4 -> 9.4 long so pin 17 goes 7.5 deep (was 3.6); the block's motor floor
+(x 940-961, z -42.5 to -40.5) is in the way and needs a notch. Marcelo's centres: A 11.5, B 11, D 10, E 22 (A + B is 22.5).
+
+### Gears 3 and 6 swapped: built as strip27 / v17 (2026-12-10)
+
+The motor gear (old gear 6) has 10 teeth and is 5.9 mm, taken as both its width and its length, so the model has room for
+both: the front plate has a 0.3 mm deep, 7.2 mm wide pocket in front of it. The picture is now cut from the built model.
+`scripts/strip27.py`; source v17, output/v17: 23 STLs closed, 42 tests pass (new class GearsSwapped). Plate v17-gears (motor
+box, gear plate, fan housing lid): 19.7 g, 1.6 h, sliced, not uploaded. Finding: the EXACT boolean left up to 998 open edges
+in motor_box after moving points; the MANIFOLD solver leaves none.
+Gear names from here on (Marcelo, 2026-12-10) go by place: **gear 3 is on the motor** (10 teeth, 5.9 mm), **gear 6 is on the
+fan** (8 teeth, 5.0 mm). Notes above this line use the old names. The drawing shows only the new sizes, no "was".
+Then (Marcelo, 2026-12-10): bar 11 is 6.5 long and solid (x 935.3-941.5); holes 16, 17 and 47 are 2 mm deep, Marcelo drills the
+rest. **The block has never been printed**, so its notch for bar 11 needs no hand cutting. Mistake: the notch in `shape.py`
+stopped at z -40.3 and left a 0.08 mm skin, because the floor's top is at -40.22; it now goes to -40.0, with a test.
+plate-v17-gears (enclosure, front panel, fan cover; no block) uploaded as v17-gears.gcode, 19.5 g, 1.6 h, and started (2026-12-10).

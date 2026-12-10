@@ -45,6 +45,8 @@ CLEAR_BOXES = {
         (936.9, 939.5, 91.0, 95.8, -43.6, -40.3),      # the middle pin's pot under the box floor
         (981.0, 986.0, 84.7, 102.1, -20.5, -17.9),     # strip25: the top panel runs on to the V end's back
         (939.3, 939.75, 85.2, 101.6, -43.0, -40.3),    # the floor's front edge rubbed the front legs
+        (939.3, 941.7, 89.2, 97.6, -43.6, -40.0),      # strip27: the longer bar round the middle pin, through the motor floor
+        (965.8, 968.4, 84.7, 102.1, -40.7, -40.2),     # strip27: the box's bottom runs on under the bump
         (992.0, 996.0, 79.0, 108.0, -67.0, -38.0),     # the boss behind the flywheel, whose back is now flat
     ],
     'cylinder_head': [
