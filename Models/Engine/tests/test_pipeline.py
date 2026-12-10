@@ -83,7 +83,7 @@ class StlOut(unittest.TestCase):
 
 
 class Colours(unittest.TestCase):
-    DESIGNED = ('motor_box', 'gear_plate', 'fan_housing', 'fan_housing_lid', 'cross_flow_fan')
+    DESIGNED = ('motor_box', 'gear_plate', 'fan_housing_lid', 'cross_flow_fan')
 
     def test_every_part_has_a_print_colour(self):
         for n in colours.COLOUR: self.assertIn(colours.COLOUR[n], colours.RGBA, n)
@@ -93,7 +93,7 @@ class Colours(unittest.TestCase):
             self.assertIn(n, colours.COLOUR); self.assertNotIn(n, colours.ENGINE)
 
     def test_strip18_colours(self):
-        for n in ('motor_box', 'gear_plate', 'fan_housing', 'fan_housing_lid'): self.assertEqual(colours.colour_of(n), 'black')
+        for n in ('motor_box', 'gear_plate', 'fan_housing_lid'): self.assertEqual(colours.colour_of(n), 'black')
         self.assertEqual(colours.colour_of('cross_flow_fan'), 'red')
 
 
@@ -200,6 +200,232 @@ class Shape(unittest.TestCase):
 
     def test_every_clear_box_part_is_shaped(self):
         for n in shape.CLEAR_BOXES: self.assertIn(n, shape.SHAPES, n)
+
+    def test_clear_boxes_reach_the_panel_front(self):
+        """2026-12-05 strip22: the panel moved forward to x 926.7; the boxes must clear room from there."""
+        for n in ('block', 'cylinder_head'):
+            self.assertLessEqual(min(b[0] for b in shape.CLEAR_BOXES[n]), 926.7, n)
+
+    def test_thicken_backs_a_wall_but_not_a_port(self):
+        """2026-12-10 strip25: widening the head's opening cut away its 0.6 mm walls; thicken() backs them first."""
+        saved = shape.BACK_BOXES
+        try:
+            shape.WORLD_TO_SCAN = lambda p: p
+            shape.BACK_BOXES = {'t': [(0.0, 20.0, 2.0, 4.0, 0.0, 20.0), (0.0, 20.0, 16.0, 18.0, 0.0, 20.0)]}
+            M = np.zeros((20, 20, 20), bool); M[:, 4] = True; M[:, 15] = True      # two 1-thick walls
+            M[8:12, 4, 8:12] = False                                               # a port in the first
+            n = shape.thicken(M.copy(), np.zeros(3), 1.0, 't')
+            self.assertTrue(n[2, 2:5, 2].all())
+            self.assertTrue(n[2, 15:18, 2].all())
+            self.assertFalse(n[9:11, 2:5, 9:11].any())
+        finally: shape.BACK_BOXES = saved
+
+
+class Strip25(unittest.TestCase):
+    """2026-12-10: the tunnel's floor broke, so tunnel and motor box are one piece."""
+
+    def test_one_closed_motor_box_and_no_fan_housing(self):
+        f = os.path.join(ROOT, 'work', 'strip25.blend')
+        if not os.path.exists(f): self.skipTest('no work/strip25.blend')
+        with bpy.data.libraries.load(f) as (src, dst):
+            self.assertNotIn('fan_housing', src.objects); dst.objects = ['motor_box']
+        o = dst.objects[0]; bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(o.matrix_world)
+        self.assertEqual([e for e in bm.edges if len(e.link_faces) != 2], [])
+        self.assertAlmostEqual(max(v.co.x for v in bm.verts) * 1000, 985.8, 1)
+        bm.free(); bpy.data.objects.remove(o)
+
+    def test_it_drops_into_the_printed_head_and_block(self):
+        """The head's opening was 0.3 mm too narrow a side; later its new backing left a ledge in the way."""
+        e = os.path.join(ROOT, 'output', 'v15', 'main', 'engine.blend')
+        if not os.path.exists(e): self.skipTest('no output/v15')
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        names = ['motor_box', 'cylinder_head', 'block']
+        with bpy.data.libraries.load(e) as (src, dst): dst.objects = list(names)
+        P = {}
+        for n, o in zip(names, dst.objects):
+            P[n] = ([o.matrix_basis @ v.co for v in o.data.vertices], [p.vertices[:] for p in o.data.polygons])
+            bpy.data.objects.remove(o)
+        T = {n: BVHTree.FromPolygons(*P[n]) for n in names[1:]}
+        size = max(v.x for v in P['motor_box'][0]) - min(v.x for v in P['motor_box'][0])
+        mm = size / 56.8                                # the piece is 56.8 mm long
+        for dz in (0.5, 1, 2, 4, 8, 15, 25, 40):        # at 0 its legs sit on the block
+            m = BVHTree.FromPolygons([v + Vector((0, 0, dz * mm)) for v in P['motor_box'][0]], P['motor_box'][1])
+            for n in T: self.assertEqual(len(T[n].overlap(m)), 0, (n, dz))
+
+
+class LessSupport(unittest.TestCase):
+    """2026-12-10: shapes that print without support (shape.py's vault, slopes, flat_back)."""
+
+    def setUp(self): self.saved = shape.WORLD_TO_SCAN; shape.WORLD_TO_SCAN = lambda p: p
+    def tearDown(self): shape.WORLD_TO_SCAN = self.saved
+
+    def test_slopes_fill_under_a_ledge_only_where_free(self):
+        M = np.zeros((20, 5, 30), bool); M[:4] = True; M[:10, :, 20:] = True      # a wall with a ledge
+        free = np.ones(M.shape, bool); n = shape.slopes(M, free, np.zeros(M.shape, bool))
+        self.assertTrue(n[5, 2, 18]); self.assertFalse(n[9, 2, 10])
+        self.assertTrue((n | ~M).all()); self.assertFalse(n[10:].any())
+        self.assertTrue((shape.slopes(M, free & False, np.zeros(M.shape, bool)) == M).all())
+
+    def test_sump_stays_open(self):
+        """Filling it solid was tried and Marcelo wants the space inside."""
+        self.assertNotIn('sump', shape.SHAPES)
+
+    def test_block_has_nothing_below_its_bottom_rail(self):
+        """The oil filter hung 10 mm lower, so the whole block stood on 10 mm of support."""
+        M = np.ones((4, 4, 20), bool)
+        n = shape.flat_bottom(M, np.array([0.0, 0.0, shape.BLOCK_BOTTOM - 10]), 1.0)
+        self.assertFalse(n[:, :, :10].any()); self.assertTrue(n[:, :, 10:].all())
+
+    def test_flywheel_back_is_flat_and_stays_in_one_block_of_memory(self):
+        """Its turned grid meshed at over 4 GB and run.sh killed the scan, so v15 had no flywheel."""
+        M = np.zeros((12, 80, 80), bool); M[4:8] = True; M[0:4, 40, 60] = True     # a disc with a bolt end
+        n = shape.flat_back(M, np.array([shape.FLYWHEEL_BACK - 4, 0.0, 0.0]), 1.0, 'flywheel')
+        self.assertTrue(n.flags['C_CONTIGUOUS']); self.assertFalse(n[:4].any()); self.assertTrue(n[4, 40, 40])
+
+    def test_every_printed_part_is_in_v15(self):
+        d = os.path.join(ROOT, 'output', 'v15', 'parts')
+        if not os.path.isdir(d): self.skipTest('no output/v15')
+        for n in colours.ENGINE: self.assertTrue(os.path.exists(os.path.join(d, n + '.stl')), n)
+
+
+class StructureBedCheck(unittest.TestCase):
+    """2026-12-10: the bed check read every 50th vertex, so it said a small part (motor_box) didn't stand on the bed."""
+    def test_it_looks_at_every_vertex(self):
+        line = re.search(r'lo_z = .*', open(os.path.join(SCRIPTS, 'structure.py')).read()).group(0)
+        self.assertNotIn('50', line)
+
+
+class PlateDown(unittest.TestCase):
+    """2026-12-05 v10 print: the lid printed open side down and support filled the air tunnel."""
+
+    def plate_down(self):
+        import ast
+        tree = ast.parse(open(os.path.join(SCRIPTS, 'plates.py')).read())
+        return next(ast.literal_eval(n.value) for n in tree.body
+                    if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'PLATE_DOWN')
+
+    def test_lid_prints_open_side_up(self):
+        self.assertEqual(self.plate_down().get('fan_housing_lid'), (0, 0, 1))
+
+    def test_panel_prints_flat_on_its_front(self):
+        """v10: the panel stood on its edge and cracked along its layer lines."""
+        self.assertEqual(self.plate_down().get('gear_plate'), (-1, 0, 0))
+
+    def test_lid_is_not_in_shape_print_down(self):
+        """shape.py shapes channels by PRINT_DOWN; a printing choice must not change the lid's shape."""
+        self.assertNotIn('fan_housing_lid', shape.PRINT_DOWN)
+
+
+class WallStretch(unittest.TestCase):
+    """2026-12-05 strip24: thickening a wall by union-ing shifted copies of a slab left the housing open (copies
+    touched face to face). strip24's extend_wall stretches one slab instead; on a hollow box it stays closed."""
+
+    def test_stretched_wall_is_closed(self):
+        import ast
+        with open(os.path.join(SCRIPTS, 'strip24.py')) as f: src = f.read()
+        tree = ast.parse(src)
+        names = ('mesh_obj', 'cuboid', 'boolean', 'extend_wall')
+        code = '\n'.join(ast.get_source_segment(src, n) for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names)
+        g = {'bpy': bpy, 'bmesh': bmesh, 'Matrix': Matrix, 'MM': 0.001}; exec(code, g)
+        box = g['cuboid'](0, 20, 0, 10, 0, 10); box.name = 'hollow'
+        g['boolean'](box, g['cuboid'](3, 17, 2, 8, 2, 12), 'DIFFERENCE')      # walls 3 thick at x 0-3 and 17-20
+        yz = (-1, 11, -1, 11); g['extend_wall'](box, 2.5, 3.0, 5.0, yz); g['extend_wall'](box, 17.0, 17.5, 15.0, yz)
+        bm = bmesh.new(); bm.from_mesh(box.data)
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        self.assertEqual(sum(1 for e in bm.edges if not e.is_manifold), 0)
+        t = BVHTree.FromBMesh(bm)
+        hits = []; p = Vector((-0.001, 0.005, 0.006))
+        while True:
+            h = t.ray_cast(p, Vector((1, 0, 0)), 1.0)
+            if not h[0]: break
+            hits.append(round(h[0].x / 0.001, 3)); p = h[0] + Vector((1e-6, 0, 0))
+        self.assertEqual(hits, [0.0, 5.0, 15.0, 20.0])      # walls now 5 thick
+        bm.free(); bpy.data.objects.remove(box)
+
+
+class FanSolid(unittest.TestCase):
+    """2026-12-05: the fan's hub and discs went into one mesh and the union kept only the blades: no end disc, nothing to hold the rod."""
+    def test_fan_has_both_discs_and_a_bore(self):
+        f = os.path.join(ROOT, 'work', 'strip24.blend')
+        if not os.path.exists(f): self.skipTest('no work/strip24.blend')
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        with bpy.data.libraries.load(f) as (src, dst): dst.objects = ['cross_flow_fan']
+        o = dst.objects[0]; bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(o.matrix_world)
+        self.assertEqual(sum(1 for e in bm.edges if not e.is_manifold), 0)
+        t = BVHTree.FromBMesh(bm)
+        def hits(y, z):
+            out = []; p = Vector((0.930, y, z))
+            while True:
+                h = t.ray_cast(p, Vector((1, 0, 0)), 1.0)
+                if not h[0]: return out
+                out.append(round(h[0].x / 0.001, 1)); p = h[0] + Vector((1e-6, 0, 0))
+        rim = hits(0.0904, -0.00934 + 0.0050)          # radius 5: end discs and the middle one
+        self.assertEqual((rim[0], rim[-1]), (942.0, 979.5)); self.assertGreaterEqual(len(rim), 6)
+        self.assertEqual(hits(0.0904, -0.00934), [])    # the bore is open all the way through
+        bm.free(); bpy.data.objects.remove(o)
+
+
+class MotorBoxTop(unittest.TestCase):
+    """2026-12-05: v10's motor didn't fit, the top 1 mm too thick; strip22 took off only half. Over the motor it is 1.0."""
+    def test_top_is_1_mm_over_the_motor(self):
+        f = os.path.join(ROOT, 'work', 'strip24.blend')
+        if not os.path.exists(f): self.skipTest('no work/strip24.blend')
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        with bpy.data.libraries.load(f) as (src, dst): dst.objects = ['motor_box']
+        o = dst.objects[0]; bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(o.matrix_world); t = BVHTree.FromBMesh(bm)
+        for x in (0.942, 0.950, 0.966):
+            p = Vector((x, 0.0934, -0.030)); h = []
+            while True:
+                r = t.ray_cast(p, Vector((0, 0, 1)), 1.0)
+                if not r[0]: break
+                h.append(round(r[0].z / 0.001, 2)); p = r[0] + Vector((0, 0, 1e-6))
+            self.assertEqual(h, [-19.3, -18.3])
+        bm.free(); bpy.data.objects.remove(o)
+
+
+class TankSimple(unittest.TestCase):
+    """2026-12-05: the glycerine tank's rim had notches and a feed hole; Marcelo wants it flat and closed (he drills the hole)."""
+    def test_rim_flat_and_floor_closed(self):
+        f = os.path.join(ROOT, 'work', 'strip24.blend')
+        if not os.path.exists(f): self.skipTest('no work/strip24.blend')
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        with bpy.data.libraries.load(f) as (src, dst): dst.objects = ['fan_housing_lid']
+        o = dst.objects[0]; bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(o.matrix_world); t = BVHTree.FromBMesh(bm)
+        def top(x, y):
+            r = t.ray_cast(Vector((x / 1000, y / 1000, 0.02)), Vector((0, 0, -1)), 0.05)
+            return round(r[0].z * 1000, 2) if r[0] else None
+        for x in (946.5, 954, 959, 974.5, 980.5):
+            for y in (83.6, 102.3): self.assertEqual(top(x, y), 5.0)
+        self.assertIsNotNone(top(959, 99.7))
+        # 2026-12-05: inside had several levels; Marcelo wants one floor, the tunnel panel, at least 1.2 thick
+        for x in (950, 965, 979, 983.0, 984.5):
+            for y in (87.0, 93, 98.0):
+                if (x, y) == (959, 99.7): continue
+                z = top(x, y); self.assertEqual(z, -1.54, (x, y))
+                r = t.ray_cast(Vector((x / 1000, y / 1000, -0.001545)), Vector((0, 0, -1)), 0.05)
+                self.assertGreaterEqual(-1.54 - r[0].z * 1000, 1.19, (x, y))
+        # outside walls flat top to bottom: the back end has no notches
+        for z in (-4.0, -2.5, 0, 4.5):
+            r = t.ray_cast(Vector((0.990, 0.093, z / 1000)), Vector((-1, 0, 0)), 0.02)
+            self.assertAlmostEqual(r[0].x * 1000, 985.8, 2, z)
+        # 2026-12-05: the tank's faces sat in an empty material slot and showed uncoloured instead of black
+        self.assertEqual([s.material.name.split('.')[0] if s.material else None for s in o.material_slots], ['print_black'])
+        self.assertEqual({p.material_index for p in o.data.polygons}, {0})
+        bm.free(); bpy.data.objects.remove(o)
+
+    def test_no_part_has_an_empty_material_slot(self):
+        f = os.path.join(ROOT, 'work', 'strip24.blend')
+        if not os.path.exists(f): self.skipTest('no work/strip24.blend')
+        with bpy.data.libraries.load(f) as (src, dst): dst.objects = list(src.objects)
+        bad = [o.name for o in dst.objects if o and o.type == 'MESH' and any(sl.material is None for sl in o.material_slots)]
+        for o in dst.objects:
+            if o: bpy.data.objects.remove(o)
+        self.assertEqual(bad, [])
 
 
 class Guard(unittest.TestCase):

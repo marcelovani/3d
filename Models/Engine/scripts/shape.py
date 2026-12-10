@@ -41,14 +41,29 @@ FLOOR_RIBS = ((939.6, 940.8), (960.2, 961.4))
 CLEAR_BOXES = {
     'block': [
         (929.0, 981.2, 84.7, 102.1, -40.3, -17.9),     # the box, above the floor it sits on
-        (927.5, 929.2, 84.7, 102.1, -56.0, -17.9),     # the front panel, down past the axle
+        (926.5, 929.2, 84.7, 102.1, -56.0, -17.9),     # the front panel (2.3 mm from strip22), down past the axle
         (936.9, 939.5, 91.0, 95.8, -43.6, -40.3),      # the middle pin's pot under the box floor
+        (981.0, 986.0, 84.7, 102.1, -20.5, -17.9),     # strip25: the top panel runs on to the V end's back
+        (939.3, 939.75, 85.2, 101.6, -43.0, -40.3),    # the floor's front edge rubbed the front legs
+        (992.0, 996.0, 79.0, 108.0, -67.0, -38.0),     # the boss behind the flywheel, whose back is now flat
     ],
     'cylinder_head': [
-        (927.2, 981.2, 84.7, 102.1, -21.0, -18.25),    # the box top
-        (927.2, 929.2, 84.7, 102.1, -21.0, -17.0),     # the front panel's top edge
+        (926.5, 981.2, 84.7, 102.1, -21.0, -18.25),    # the box top
+        (926.5, 929.2, 84.7, 102.1, -21.0, -17.0),     # the front panel's top edge
+        (929.0, 986.0, 84.7, 102.1, -20.5, -13.0),     # strip25: 17 mm wide tunnel floor, dropped in from above
+        # ...and the V ends, wider further up (y 84.4 at z -12, 83.8 at -9.3), in 1 mm steps
+        *[(x0, x1, 84.15 - 0.2 * k, 102.6 + 0.2 * k, -14.2 + k, (-12.0 + k if k < 3 else -8.2)) for k in range(4) for x0, x1 in ((934.8, 942.0), (979.5, 986.0))],
+        (983.5, 986.0, 100.0, 103.3, -5.0, -3.0),      # a lip over the back V end, in the way going in
     ],
 }
+# Wall put behind a widened opening, engine mm (strip25, Marcelo 2026-12-10: "make sure we have enough thickness to
+# sustain the print"). The head's inside walls are 0.6 mm skins, and CLEAR_BOXES cuts most of that off. Filled only
+# where the scan had wall at the opening (within BACK_LOOK of it, along y), so the ports stay open.
+# (x0, x1, y0, y1, z0, z1); y0 or y1 is the opening's side.
+BACK_BOXES = {'cylinder_head': [(926.5, 987.0, 82.5, 84.7, -20.5, -12.0), (926.5, 987.0, 102.1, 104.3, -20.5, -12.0),
+    *[(x0, x1, y0, y1, -12.0, -8.5) for x0, x1 in ((934.0, 943.0), (978.5, 987.0)) for y0, y1 in ((81.9, 84.7), (102.1, 104.9))]]}   # beside the V ends
+BACK_LOOK = 1.8   # mm, either side of the box's opening face
+PORT_EDGE = 0.4   # mm, kept clear round the ports
 WORLD_TO_SCAN = None  # set by scan.py: engine mm -> scan mm, for KEEP_BOXES and CLEAR_BOXES
 WARN_LOOSE = 0.5  # cm3, a loose piece this big or bigger is dropped with a WARNING (smaller ones quietly)
 
@@ -122,6 +137,32 @@ def smooth(M):
 
 def box(T):
     p = T.reshape(-1, 3); return p.min(0), p.max(0)
+
+
+def thicken(M, org, G, name):
+    """Fill BACK_BOXES[name] behind the walls the scan found there. Call before clear()."""
+    if WORLD_TO_SCAN is None: return M
+    V = [org[i] + (np.arange(M.shape[i]) + 0.5) * G for i in range(3)]
+    for x0, x1, y0, y1, z0, z1 in BACK_BOXES.get(name, ()):
+        lo, hi = zip(*(sorted(v) for v in zip(WORLD_TO_SCAN((x0, y0, z0)), WORLD_TO_SCAN((x1, y1, z1)))))
+        xi, yi, zi = (np.flatnonzero((V[d] >= lo[d]) & (V[d] <= hi[d])) for d in range(3))
+        if not (len(xi) and len(yi) and len(zi)): continue
+        c = sum(box_y(name)) / 2
+        face = WORLD_TO_SCAN((x0, y1 if y1 <= c else y0, z0))[1]
+        yf = np.flatnonzero(abs(V[1] - face) <= BACK_LOOK)
+        gap = ~M[np.ix_(xi, yf, zi)].any(axis=1)                # nothing there: a port
+        for _ in range(int(round(PORT_EDGE / G))):
+            g = gap.copy()
+            g[1:] |= gap[:-1]; g[:-1] |= gap[1:]; g[:, 1:] |= gap[:, :-1]; g[:, :-1] |= gap[:, 1:]; gap = g
+        sub = M[np.ix_(xi, yi, zi)]; n0 = int(sub.sum())
+        sub |= ~gap[:, None, :]; M[np.ix_(xi, yi, zi)] = sub
+        log('%s: wall thickened by %.2f cm3' % (name, (int(sub.sum()) - n0) * G ** 3 / 1000))
+    return M
+
+
+def box_y(name):
+    """The opening's two sides (y), from BACK_BOXES."""
+    ys = sorted(v for b in BACK_BOXES[name] for v in b[2:4]); return ys[0], ys[-1]
 
 
 def clear(M, org, G, name):
@@ -287,7 +328,7 @@ def block(M, org, G, TR, surface):
     void = ~M & ~flood(edge, M, (0, 1, 2)); del edge
     M |= void
     log('sealed holes filled: %.2f cm3' % vox(void.sum()))
-    return clear(M, org, G, 'block')
+    return flat_bottom(clear(slope(vault(M, org, G), org, G, TR, surface, 'block'), org, G, 'block'), org, G)
 
 
 # --- manifolds: air channels (Marcelo 2026-12-02) ---------------------------------------------------
@@ -308,7 +349,10 @@ CH_WALL_ADD = 0.4   # mm, pipe walls thickened inward by this
 CH_ANGLE = 30.0     # degrees from vertical, steepest roof inside a channel (35 in Cura, 5 to spare)
 # print direction of each part: the direction that points down onto the bed. plates.py uses the same, so
 # the pointed roofs end up on top. (These were plates.py's own choices for v7 before the channels.)
-PRINT_DOWN = {'exhaust_manifold': (0.0, 0.70710678, 0.70710678), 'intake_manifold': (0.0, 1.0, 0.0)}
+PRINT_DOWN = {'exhaust_manifold': (0.0, 0.70710678, 0.70710678), 'intake_manifold': (0.0, 1.0, 0.0),
+    # shaped to print without support this way up (simplifying, below)
+    'block': (0.0, 0.0, -1.0), 'cylinder_head': (0.0, 0.0, -1.0),
+    'flywheel': (-1.0, 0.0, 0.0), 'alternator_pulley': (1.0, 0.0, 0.0)}
 
 
 def ero2(a, n):
@@ -403,7 +447,109 @@ def channel_width(C, G, name):
     log('%s: channel bore about %.1f mm' % (name, 2 * k * G))
 
 
+# --- less support to pull off (Marcelo 2026-12-10: "have less annoying structures that are hard to remove") ---
+# Slopes are CH_ANGLE from vertical, as the manifolds' roofs.
+VAULT = (940.0, 961.0, 93.4, -42.5, -61.5)   # engine mm: the motor floor's x0, x1, middle y, underside, lowest z (ends inside the motor box's leg bars)
+VAULT_RIBS = 3     # legs under the motor floor, joined by little vaults between them
+VAULT_LEG_Y = 19.0 # mm, how far either side of the middle the legs may reach (they stop at the walls)
+SLOPE_REACH = 2.5  # mm, slopes under outside bosses and ribs go no further than this from a wall
+SLOPE_FROM = 917.0 # engine mm, x: no outside slopes in front of this
+HOLE_WIDE = 3.2    # mm, side holes up to twice this wide get a pointed top instead of being filled
+BLOCK_BOTTOM = -62.1   # engine mm: the block's bottom rail; the oil filter, 10 mm lower, is cut here
+FLYWHEEL_BACK = 992.1; PULLEY_BACK = 910.6       # engine mm, x: the flat backs (bolt ends past them go)
+# parts dropped in through the top of the block and head: no slopes in their way
+DROP_IN = ('motor_box', 'gear_', 'fan', 'feed_tube', '130 DC motor', 'cross_flow_fan', 'e-cig_coil', 'middle_pin', 'crank_rod')
+
+
+def centres(M, org, G):
+    """The voxel centres along x, y and z, in engine mm."""
+    o = np.asarray(WORLD_TO_SCAN((0, 0, 0)))
+    return [org[i] + (np.arange(M.shape[i]) + 0.5) * G - o[i] for i in range(3)]
+
+
+def vault(M, org, G):
+    """Legs and slopes under the motor floor in the block, instead of 30 mm of support."""
+    if WORLD_TO_SCAN is None: return M
+    X, Y, Z = centres(M, org, G); x0, x1, yc, ztop, zlow = VAULT; t = np.tan(np.radians(CH_ANGLE))
+    d = (ztop - Z) * t                                       # how far an opening may have widened by each height
+    gap = (x1 - x0) / (VAULT_RIBS - 1)
+    mid = np.min([abs(X - (x0 + (i + 0.5) * gap)) for i in range(VAULT_RIBS - 1)], axis=0)   # from a gap's middle
+    half = gap / 2 - 1.0                                     # legs 2 mm thick (1 mm at the ends)
+    solid = ~((abs(Y - yc)[:, None] < d)[None] | (mid[:, None, None] < np.minimum(d, half)))
+    a = ((X >= x0) & (X <= x1))[:, None, None] & (abs(Y - yc) <= VAULT_LEG_Y)[None, :, None] & ((Z < ztop + 0.3) & (Z > zlow))[None, None]
+    # only inside the crankcase: between its walls in each slice
+    n0 = int(M.sum()); mid_y = int(np.argmin(abs(Y - yc)))
+    inside_l = ~np.maximum.accumulate(M[:, :mid_y][:, ::-1], axis=1)[:, ::-1]
+    inside_r = ~np.maximum.accumulate(M[:, mid_y:], axis=1)
+    inside = np.concatenate([inside_l & M[:, :mid_y].any(1, keepdims=True), inside_r & M[:, mid_y:].any(1, keepdims=True)], axis=1)
+    M |= a & solid & inside
+    log('block: %.2f cm3 of slopes under the motor floor' % ((int(M.sum()) - n0) * G ** 3 / 1000))
+    return M
+
+
+def slope(M, org, G, TR, surface, name):
+    """Slopes under whatever sticks out of the walls, and pointed tops in side holes. Printed with +z up."""
+    if WORLD_TO_SCAN is None: return M
+    n0 = int(M.sum()); other = np.zeros(M.shape, bool); drop = np.zeros(M.shape[:2], bool)
+    for n, T in TR.items():
+        if n == name: continue
+        s = surface(T); other |= s
+        if n.startswith(DROP_IN): drop |= s.any(2)
+    other = dil6(dil6(other))
+    edge = np.zeros(M.shape, bool); edge[[0, -1]] = True; edge[:, [0, -1]] = True; edge[:, :, [0, -1]] = True
+    free = flood(edge, M | other, (0, 1, 2)) & ~drop[:, :, None]; del other, edge   # not inside another part
+    b2 = np.zeros(M.shape, bool); b2[[0, -1]] = True; b2[:, [0, -1]] = True
+    n = int(round(HOLE_WIDE / G))
+    hole = ~M & ~dil2(flood(b2, dil2(M, n), (0, 1)), n); del b2
+    free &= dil2(M, int(round(SLOPE_REACH / G)))
+    free[centres(M, org, G)[0] < SLOPE_FROM] = False         # alternator, pump, filter and spouts went lumpy
+    M = slopes(M, free, hole)
+    log('%s: %.2f cm3 of slopes outside' % (name, (int(M.sum()) - n0) * G ** 3 / 1000))
+    return M
+
+
+def slopes(M, free, hole):
+    """Fill the voxels of free that are further under solid than CH_ANGLE allows. hole's middle lines stay open."""
+    t = np.tan(np.radians(CH_ANGLE)); M = M.copy()
+    for k in range(M.shape[2] - 2, -1, -1):
+        if not free[:, :, k].any(): continue
+        steps = int(np.floor((k + 1) * t)) - int(np.floor(k * t))
+        open_ = ~M[:, :, k + 1:k + 2]
+        if steps: open_ = dil2(open_, steps)
+        h = hole[:, :, k:k + 1]
+        if h.any(): open_ = open_ | ridge(h)
+        M[:, :, k] |= free[:, :, k] & ~open_[:, :, 0]
+    return M
+
+
+def flat_bottom(M, org, G):
+    """The oil filter cut off level with the block's bottom rail, so the block prints standing on the rail."""
+    if WORLD_TO_SCAN is None: return M
+    low = centres(M, org, G)[2] < BLOCK_BOTTOM
+    log('block: %.2f cm3 cut off below its bottom rail' % (int(M[:, :, low].sum()) * G ** 3 / 1000))
+    M[:, :, low] = False
+    return M
+
+
+def flat_back(M, org, G, name):
+    """The back (the side on the bed) flat: bolt ends past it cut off, the hub dish filled, the rim sloped."""
+    if WORLD_TO_SCAN is None: return M
+    X = centres(M, org, G)[0]
+    if name == 'alternator_pulley':
+        M[X > PULLEY_BACK] = False; return M
+    M[X < FLYWHEEL_BACK] = False; i0 = int(np.flatnonzero(X >= FLYWHEEL_BACK)[0])
+    yy, zz = np.nonzero(M.any(0)); cy, cz = (yy.min() + yy.max()) / 2, (zz.min() + zz.max()) / 2
+    R = np.hypot(np.arange(M.shape[1])[:, None] - cy, np.arange(M.shape[2])[None] - cz) * G
+    first = M.argmax(0); has = M.any(0)
+    for j, k in np.argwhere(has & (R < 14)): M[i0:first[j, k], j, k] = True
+    T = np.moveaxis(M, 0, 2)                                 # the bed side first: +x is up
+    free = np.zeros(T.shape, bool); free[:, :, i0:] = True
+    return np.ascontiguousarray(np.moveaxis(slopes(T, free & (R > 18)[:, :, None], np.zeros(T.shape, bool)), 2, 0))
+
+
 SHAPES = {'block': block,
-          'cylinder_head': lambda M, org, G, TR, surface: clear(M, org, G, 'cylinder_head'),
+          'cylinder_head': lambda M, org, G, TR, surface: clear(slope(thicken(M, org, G, 'cylinder_head'), org, G, TR, surface, 'cylinder_head'), org, G, 'cylinder_head'),
+          'flywheel': lambda M, org, G, TR, surface: flat_back(M, org, G, 'flywheel'),
+          'alternator_pulley': lambda M, org, G, TR, surface: flat_back(M, org, G, 'alternator_pulley'),
           'exhaust_manifold': lambda M, org, G, TR, surface: manifold(M, org, G, TR, surface, 'exhaust_manifold'),
           'intake_manifold': lambda M, org, G, TR, surface: manifold(M, org, G, TR, surface, 'intake_manifold')}

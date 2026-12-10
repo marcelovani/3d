@@ -1492,3 +1492,94 @@ head/lid under 0.3 mm3, as in v9. Plates: black 37.4 g + 16.5 support, 5.1 h; re
 0.8 h. Marcelo: add the lid, to try the 3rd screw: 12.7 g + 3.0 support, 1.4 h,
 `output/v10/plates/plate-gearbox-normal.gcode`, uploaded to the printer (http://ender.local) as
 `v10-gearbox-test.gcode`, not started.
+
+## v10 test print (gearbox plate), 2026-12-05
+- Bed raised to 70 °C mid-print: the first lines weren't sticking in a cold room. Slicer default left at 60 for now.
+- Findings: the motor didn't fit (box top 1 mm too thick); the front panel cracked along its layer lines while
+  removing supports (it printed standing on its 17 mm edge); the riser and L looked like separate pieces; the lid
+  printed open side down and support filled the air tunnel (pry or cut it out).
+
+## strip22, 2026-12-05
+- Motor box top 0.5 mm thicker than strip20 instead of 1: cut z -20.3..-19.8 over x 941.3-967 only. A first try
+  started at x 937 and left a hidden 0.5 mm slot inside the solid back plate (x 935.5-941); found by sampling.
+- Front panel 2.3 mm (x 926.7-929.0), holes recut; riser and L full width (y 84.9-101.9) with two ribs inside the L,
+  0.2 mm clear of the housing lip. Checks: no thin walls, no open edges, no clashes.
+- plates.py PLATE_DOWN: the lid prints open side up, the gear plate flat on its front face (Marcelo chose flat over tilted). shape.py CLEAR_BOXES fronts moved to x 926.5. 25 tests pass.
+
+## strip23, 2026-12-05
+- Test plate of the air tunnel and front panel only (Marcelo keeps the v10 motor box). From the v11 plate he
+  asked to drop the e-cig coil holder (two cradles on the housing floor) and the lid's two front rails
+  (x 928.6-935, stuck out 6.4 mm, no use). Both cut; checks clean. Built as v12, plate-tunnel.
+- Sent to the printer as v12-tunnel-test.gcode (bed 60 °C as sliced, about 1.3 h).
+
+## v12 tunnel test print, strip24, 2026-12-05
+Marcelo on the v12 tunnel print: not perfect but OK.
+- The two T-slots under the housing filled with support that was hard to clear. Now one dovetail rail on the
+  motor box's raise (x 935.2-938.7, centre y 93.4, 1.2 high, 4.3 wide at the foot, 6.8 at the top) and a slot
+  0.2 bigger with 45 deg sides and a flat 7.4 mm roof (a narrower first try left a 0.2 mm sliver over the raise pocket): no support needed. Old rails and slots removed.
+- Both end walls of the housing broke: layer lines ran along them. Each wall is 2 mm thicker inwards, in the
+  housing and the lid (front 935-941.5, back 980-985.8). The print direction is still to decide.
+- Fan was too detailed to print and clear: now 5 blades 1 mm thick on a hub (see below), 2 end discs and a middle
+  one, 4 mm shorter (x 942-979.5).
+- Coil: its surface is 1.4 mm from the lid and 1.95 mm from the floor; it will soften PLA. Marcelo: leave it for
+  now (a metal sleeve could block the outlets), fix later.
+- Mistake: thickening the walls by union-ing shifted slab copies left hundreds of open edges (copies face to face).
+  extend_wall now stretches one slab; test WallStretch added. Checks clean, no clashes, 26 tests pass.
+- Marcelo on the first v13 fan: missing one side, nothing to hold a 2 mm rod. Mistake: the hub and discs went
+  into one mesh, overlapping, and the union kept only the blades. Rebuilt piece by piece: 4.4 mm hub, discs 1.2
+  thick each end and 1.0 in the middle, a 6 mm boss 3 mm long inside each end, 5 blades, a 2.1 bore for the rod.
+  The rod holes in the housing and lid end walls are now 2.3. The boss meeting the disc face left a 3-edge
+  sliver: merging vertices within 0.0005 mm closes it. Test FanSolid added; 27 tests pass.
+- Gear 6's bore is now 2.0 and the shaft object a 2 mm rod, fan_shaft_2_mm (both were 1.5; Marcelo).
+- Motor box top: v10's motor didn't fit (top 1 mm too thick) and strip22 took off only 0.5. The other 0.5 is off
+  now: over the motor (x 941.3-967) the top is 1.0 (z -19.3..-18.3); the back plate unchanged. Test MotorBoxTop.
+- Glycerine tank (Marcelo: simpler, walls follow the tunnel's, no cuts): long walls moved out to y 83.1 / 102.8,
+  0.3 inside the lid's top edges because the rocker cover's skirt is at 82.7 / 103.1. The rim notches cleared the
+  rocker cover's ribs (down to z 5.2), so the rim is now flat at 5.0 instead of 6.2 with notches. The corner steps
+  at the back end (x 983.3-985.8) were kept: filling them cut into the cylinder head. Feed hole closed with a
+  0.6 mm plug; Marcelo drills it. Test TankSimple.
+- Built as v13 (all 24 STLs clean). Test plate plate-tunnel: motor_box (needed for the new rail), fan_housing,
+  lid, fan: 15.5 g + 6.1 g support, about 1.8 h.
+- Tank redone (Marcelo, same day): a plain box. He drew it himself (source/tank-lid-marcelo.blend); his mesh broke
+  booleans, so strip24 rebuilds his shape from boxes. Four flat 1 mm walls, rim at 5.0, long sides flat top to
+  bottom at y 83.1 / 102.9 (his near side at 104.04 ran into the rocker cover's skirt). One floor inside: the air
+  tunnel's top panel, z -1.54, at least 1.2 thick. The back end's corner notches filled down to the lid's bottom
+  (-4.6); the cylinder head's bosses under it (up to -3.4) cut down to -4.7 for that. A 0.06 mm sliver of floor
+  beside the fill closed by starting the fill at x 982.4. Feed hole still plugged (0.6 mm), he drills it.
+- The tank showed uncoloured, not black: boolean boxes have no material, so their faces went into an empty slot.
+  strip24 now moves faces in empty slots to the part's colour and drops the slots (motor_box, gear_plate,
+  fan_housing, block, intake_manifold, feed_tube and gear 6 had them too). Tests: TankSimple checks floor, walls
+  and slots; test_no_part_has_an_empty_material_slot. 30 tests pass.
+- Built as v14 (v13 kept; all 24 STLs clean). Test plate plate-tunnel: 15.3 g + 4.6 g support, about 1.7 h.
+
+### strip25: tunnel and motor box in one piece (2026-12-10)
+
+Marcelo: the tunnel's floor broke on the v14 test print; merge it into the motor box, then shave under the coil.
+`scripts/strip25.py` (strip24 -> strip25): fan_housing joined into motor_box, latch and old screw holes filled,
+floor widened from 15.7 to 17 mm (x 935-981), 2.1 thick, 1.5 under the coil (x 949-969).
+Then, from his numbered picture: panel to x 985.8 (the V end's back), front wings off, the wall the motor touches
+6.3 -> 2 mm with 6.3 left only as a ring (radius 10.6) round the boss hole. Longer legs: running them along
+the bottom panel hits the block's floor the box sits on, so each pair is joined into a bar instead (his yes). Marcelo: keep the V ends, widen the opening, keep enough
+wall. So shape.py: more CLEAR_BOXES for head and block, and BACK_BOXES / thicken(), which first fills behind the
+head's 0.6 mm walls (ports left open). Lifted 0.5-40 mm the piece touches neither head nor block. The wall left where
+it was cut is 1.4 mm or more. Built as v15: 23 STLs, all closed. Head and block need printing from v15; the lid is unchanged.
+Watch out: strip_to_run.py copies unchanged parts from PREV_OUT, so it put v14's block and head back in v15 and the
+new piece no longer fitted (the test caught it). After it, delete output/v15/parts/{block,cylinder_head}.* and run run.sh.
+
+### v15: less support to pull off (2026-12-10)
+
+Marcelo said yes to five simplifications, and the leftover screw cups on the motor box are shaved off. All in
+shape.py (see scripts/README.md): legs and vaults under the block's motor floor, slopes outside block and head,
+pointed side holes, the sump solid and flat on top, flat backs on the flywheel and alternator pulley. Support: grey plate
+50.1 -> 45.1 g, red plate 13.7 -> 3.1 g (but the solid sump adds about 18 g of plastic). Print block, head, sump,
+flywheel and alternator pulley from this v15.
+Mistakes: the slopes made the alternator, pump and oil filter lumpy, so none in front of x 917 now. The flywheel's
+grid went over 4 GB and run.sh killed it, leaving it out of v15 unnoticed (np.ascontiguousarray fixes it, test added).
+Found: the oil filter hangs 10 mm below the block's bottom rail, so the whole block stands on 10 mm of support.
+The first vault reached under the motor box's leg bars and held it 0.5 mm high (test caught it): VAULT is now x 940-961.
+Marcelo: yes, cut the oil filter level with the rail (BLOCK_BOTTOM). Grey plate support 45.1 -> 32.7 g, 10.0 h; 38 tests pass.
+Then Marcelo asked for the sump open (hollow) again, for the space inside: the sump filling is removed from shape.py.
+Motor box sliced and uploaded to the printer as v15-motor-box.gcode, not started (0.8 h, 9.1 g). Mistake: structure.py's bed
+check read every 50th vertex, so it refused the tunnel plate and left the morning's old G-code there. Now it reads them all.
+Motor box printed, looks OK (Marcelo). The other black parts (rocker cover, both manifolds, lid, gear plate) are plate-black-rest,
+uploaded as v15-black.gcode, not started (4.3 h, 47.5 g).

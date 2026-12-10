@@ -10,6 +10,9 @@
 #      goes on another plate.
 #   3. The packed group is centred on the bed, and the bed's centre is the origin.
 # Parts in shape.PRINT_DOWN (the manifolds) keep that direction: their channels were shaped for it.
+# Parts in PLATE_DOWN keep the direction given there, for printing reasons only (Marcelo 2026-12-05):
+#   fan_housing_lid  open side up, so no support fills the air tunnel (v10 test print).
+#   gear_plate       flat on its front face: standing on its edge it cracked along its layer lines (v10).
 # Writes <scan dir>/plates/plate-<colour>[-n].stl (centred, stlout.py) and plate-<colour>[-n].blend (that
 # plate's parts on its bed, mm), and prints each part's choice.
 # Usage: blender -b <scan dir>/main/engine.blend -P plates.py
@@ -22,6 +25,8 @@ import bpy, numpy as np, colours, stlout, blendio
 from shape import PRINT_DOWN     # parts whose print direction is fixed (manifold channels: pointed roofs on top)
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
+
+PLATE_DOWN = {'fan_housing_lid': (0, 0, 1), 'gear_plate': (-1, 0, 0)}     # the side that goes on the bed, as the part sits in the engine
 
 BED = (220.0, 220.0)    # mm, Ender 3 Pro
 MARGIN = 8.0            # mm kept free at the bed edges (skirt, brim, support brim)
@@ -132,8 +137,9 @@ for o in parts:
     res = [(d,) + support(o, arrays, tree, d, rng) for d in candidates()]
     least = min(r[1] for r in res)
     d, vol, height = min((r for r in res if r[1] <= least * 1.05 + 0.05), key=lambda r: r[2])
-    if o.name in PRINT_DOWN:                    # fixed by shape.py: its channels were shaped for this way up
-        d, vol, height = min(res, key=lambda r: (Vector(PRINT_DOWN[o.name]).normalized() - r[0]).length)
+    fixed = PRINT_DOWN.get(o.name) or PLATE_DOWN.get(o.name)   # shape.py's channels, or a printing choice
+    if fixed:
+        d, vol, height = min(res, key=lambda r: (Vector(fixed).normalized() - r[0]).length)
     worst = max(r[1] for r in res)
     if ONLY:                                    # test plate: show every way it could print, best first
         for r in sorted(res, key=lambda r: r[1]):

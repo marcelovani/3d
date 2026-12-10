@@ -14,13 +14,14 @@ All scripts run in Blender 5.3 headless (`/Applications/Blender.app/Contents/Mac
 ## Quick start
 
 ```bash
-# the current version (v10): strip21. First get the strip file ready (engine parts to a source; unchanged
+# the current version (v14): strip24. First get the strip file ready (engine parts to a source; unchanged
 # parts reuse v9's scans, except RESCAN's: shape.py's CLEAR_BOXES changed theirs; the designed parts written
 # as they are), then scan, plate and check
-PREV_SRC=source/engine-simplified-v9.blend PREV_OUT=output/v9 RESCAN=block,cylinder_head \
-  /Applications/Blender.app/Contents/MacOS/Blender -b work/strip21.blend -P scripts/strip_to_run.py -- \
-  source/engine-simplified-v10.blend output/v10
-MM_PER_UNIT=1000 SRC=source/engine-simplified-v10.blend NO_FIT=1 scripts/run.sh output/v10 include_structure=true support=normal
+PREV_SRC=source/engine-simplified-v14.blend PREV_OUT=output/v14 \
+  /Applications/Blender.app/Contents/MacOS/Blender -b work/strip25.blend -P scripts/strip_to_run.py -- \
+  source/engine-simplified-v15.blend output/v15
+rm output/v15/parts/{block,cylinder_head}.*   # v14's copies: shape.py changed, so rescan them
+MM_PER_UNIT=1000 SRC=source/engine-simplified-v15.blend NO_FIT=1 scripts/run.sh output/v15 include_structure=true support=normal
 ```
 
 `run.sh` skips parts whose `parts/<part>.stl` already exists. To rescan a part, delete its `.stl` and
@@ -63,7 +64,7 @@ object property `assembled_at`.
 1. **`scan.py`**: a virtual 3D scanner, one Blender process per part. A voxel is outside when a ray
    from it reaches open space in any of 78 directions, and everything else is solid. Thin sheets are thickened
    to 0.6 mm, OpenVDB makes a closed mesh, and loose specks are dropped. Writes `parts/<part>.stl` and `.blend`.
-2. **`shape.py`** (called by `scan.py` for the block, the head and both manifolds), in voxels before meshing:
+2. **`shape.py`** (called by `scan.py` for the block, head, flywheel, alternator pulley and both manifolds), in voxels before meshing:
    - the crankcase gets a plain inside 2 mm thick. It's open at the top and bottom and only widens going up,
      so it needs no supports inside;
    - walls are measured across and up and down, so no slits are cut through them;
@@ -76,6 +77,12 @@ object property `assembled_at`.
    - `CLEAR_BOXES` (engine mm, per part, block and cylinder_head): room emptied for the designed parts, last
      thing before meshing: the motor box, front panel and the middle pin's pot (strip21). A change here
      changes the scan, not the mesh, so run `strip_to_run.py` with `RESCAN=` those parts.
+
+   To need less support (2026-12-10; every slope is `CH_ANGLE` from vertical, for the way `PRINT_DOWN` says):
+   - block: `vault()` puts three legs and little vaults under the motor floor;
+   - block: `flat_bottom()` cuts the oil filter level with the bottom rail;
+   - block and head: `slope()` slopes the undersides outside and points the side holes, behind x `SLOPE_FROM`;
+   - `flat_back()` flattens the back of the flywheel and the alternator pulley.
 
    And both manifolds (air in through the intake, smoke out through the exhaust), so their pipes are open:
    - the pipe insides are found by flooding in from outside through the part's own surface. The scan
@@ -95,6 +102,8 @@ object property `assembled_at`.
 7. **`plates.py`**: the print plates. Each part is turned to need the least support (26 directions tested,
    faces steeper than 35° counted), turned flat to its smallest footprint, and packed on the bed by colour.
    Parts in `shape.PRINT_DOWN` (the manifolds) always print the way their channels were shaped for.
+   Parts in `PLATE_DOWN` (in plates.py) print the way given there: the lid open side up, the gear plate
+   flat on its front face (v10 print findings).
 8. **`structure.py`** (only with `include_structure=true`): slices each plate with Cura's own engine and draws
    what it prints besides the parts. See below.
 9. **`checkstl.py`**: reads every STL byte for byte and counts hole edges (an edge of one triangle only), and for
@@ -141,7 +150,11 @@ profile.
 | `strip18.py` | strip18: run on Marcelo's re-saved strip17 (parts grouped by plate). Closes the gear plate's pin holes into pots (2 mm out of the front face, open on the gear side only), joins gear_4_spacer into the gear plate, starts the pins at the pot floors, and sets print colours (motor_box, fan housing and lid, gear plate black; fan red). Prints clashes and lifts the gear plate. `blender -b work/strip17.blend -P scripts/strip18.py -- work/strip18.blend`. The next change is `strip19.py`, on strip18 |
 | `strip19.py` | strip19, on strip18: removes a 0.02 mm strip left along the fan housing's exhaust side (the strip cut now follows the fan's height). `blender -b work/strip18.blend -P scripts/strip19.py -- work/strip19.blend` |
 | `strip20.py` | strip20, on strip19: thin walls in the designed parts. Motor box: side walls beside the motor (0.2 mm, can't be thicker) removed, gear 4's pin hole stops at the pin, pilot holes 0.6 under the floor's top. Fan housing: rail slots end 0.2 past the rails (0.6 wall to the fan), port-plate fins gone, coil cradle lips 0.8 mm. Gear 6 turned 13.5 deg. Checks thin walls, clashes. `blender -b work/strip19.blend -P scripts/strip20.py -- work/strip20.blend`. |
-| `strip21.py` | strip21, on strip20: the gearbox after the first print. Gears with their real hubs (1: 1+1.75+1.25, 2: 5.7, 3: 4.93, 4: 1.5 + 1 hub). Motor box: 17 wide, top 1 mm thicker, pillars d 4.5, gear 4's pin hole deeper, middle pin's pot under the floor. Front panel: 17 wide, 1.3 thick, down past the crank rod with an upside-down U on it, up past the fan housing with an L over the lid for a 3rd screw (pilot in the lid). Motor box booleans use `use_self` (touching faces left open edges). Checks thin walls, open edges, clashes. `blender -b work/strip20.blend -P scripts/strip21.py -- work/strip21.blend`. The next change is `strip22.py`, on strip21 |
+| `strip21.py` | strip21, on strip20: the gearbox after the first print. Gears with their real hubs (1: 1+1.75+1.25, 2: 5.7, 3: 4.93, 4: 1.5 + 1 hub). Motor box: 17 wide, top 1 mm thicker, pillars d 4.5, gear 4's pin hole deeper, middle pin's pot under the floor. Front panel: 17 wide, 1.3 thick, down past the crank rod with an upside-down U on it, up past the fan housing with an L over the lid for a 3rd screw (pilot in the lid). Motor box booleans use `use_self` (touching faces left open edges). Checks thin walls, open edges, clashes. `blender -b work/strip20.blend -P scripts/strip21.py -- work/strip21.blend` |
+| `strip22.py` | strip22, on strip21: after the v10 print. Motor box top 0.5 mm thicker than strip20 (not 1), over the motor space only. Front panel 2.3 mm thick, holes recut; riser and L one full-width piece with two ribs in the L, 0.2 mm clear of the housing lip. Checks thin walls, open edges, clashes. `blender -b work/strip21.blend -P scripts/strip22.py -- work/strip22.blend` |
+| `strip23.py` | strip23, on strip22: the coil holder in the fan housing (two cradles) cut away, and the lid's two rails sticking 6.4 mm out in front cut off. `blender -b work/strip22.blend -P scripts/strip23.py -- work/strip23.blend`. |
+| `strip24.py` | strip24, on strip23: one dovetail latch instead of the two T-rails (prints without support), the housing's and lid's end walls 2 mm thicker inwards, a shorter, simpler fan (5 blades, 3 discs, a boss each end, 2.1 bore for a 2 mm rod; rod holes 2.3; gear 6 bored 2.0, the shaft now fan_shaft_2_mm), the motor box top 1.0 over the motor (the other 0.5 off), a plain-box glycerine tank (Marcelo's shape: flat walls, rim at 5.0, one floor on the tunnel panel, no notches, feed hole closed; cylinder head bosses under its back end cut to -4.7), faces in empty material slots moved to the part's colour. `blender -b work/strip23.blend -P scripts/strip24.py -- work/strip24.blend`. The next change is `strip25.py`, on strip24 |
+| `strip25.py` | strip24 -> strip25: air tunnel and motor box joined as one piece (motor_box), floor shaved under the coil, panel to the V end's back, front wings off, motor wall 2 mm with a ring round the boss hole, legs joined into two bars. `blender -b work/strip24.blend -P scripts/strip25.py -- work/strip25.blend` |
 | `checkstl.py` | every STL of a run closed? (run by `run.sh`; also `blender -b -P scripts/checkstl.py -- <out>`) |
 | `contacts.py` | lists which parts touch which, and which have a gap |
 | `colours.py` | the print colour of each part, applied as materials and collections. Edit `COLOUR` to change one. `ENGINE` is the scanned parts; the designed ones are added after it |

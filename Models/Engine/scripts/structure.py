@@ -141,7 +141,7 @@ for f in plates:
     bpy.ops.wm.open_mainfile(filepath=os.path.join(PLATES, f))
     vl = bpy.context.view_layer
     parts = [o for o in vl.objects if o.type == 'MESH' and not o.name.startswith('bed')]
-    lo_z = min((o.matrix_world @ o.data.vertices[i].co).z for o in parts for i in range(0, len(o.data.vertices), 50))
+    lo_z = min((o.matrix_world @ v.co).z for o in parts for v in o.data.vertices)
     if abs(lo_z) > 0.5: raise SystemExit('plate-%s does not stand on the bed (lowest z %.2f)' % (tag, lo_z))
     for o in vl.objects: o.select_set(o in parts)
     stl = os.path.join(PLATES, 'plate-%s-slice.stl' % tag)    # as it sits on the bed: not centred like the plate STL

@@ -18,7 +18,7 @@ COLOUR = {
 }
 ENGINE = tuple(COLOUR)          # the engine's own parts: open source surfaces that scan.py turns into solids
 # Parts designed in the strip files (strip15-18), closed solids, never scanned (Marcelo 2026-12-04)
-COLOUR.update({'motor_box': 'black', 'gear_plate': 'black', 'fan_housing': 'black', 'fan_housing_lid': 'black',
+COLOUR.update({'motor_box': 'black', 'gear_plate': 'black', 'fan_housing_lid': 'black',
                'cross_flow_fan': 'red'})
 
 
